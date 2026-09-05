@@ -1,0 +1,2505 @@
+{
+  "ex_neck_rotation": {
+    "id": "ex_neck_rotation",
+    "name": "Neck Rotation (Griva Shakti Vikasaka)",
+    "sanskritName": "Griva Shakti Vikasaka",
+    "category": "Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)",
+    "description": "A gentle warm-up movement performed slowly by rotating the neck through a comfortable range of motion while maintaining upright posture.",
+    "purpose": "Gentle joint mobilization and cervical body warm-up before yoga practice.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "3 minutes",
+    "detailedDescription": "Griva Shakti Vikasaka is a classical subtle yogic warm-up focused on cervical mobility. It is practiced standing or sitting to release stored stiffness and stress in the neck region. This movement stimulates nerve networks connecting the brain to the neck, increasing arterial blood flow and aligning cervical vertebrae joints before deep backward or forward bending asanas.",
+    "instructions": [
+      "Start by sitting in a comfortable posture like Vajrasana or standing straight in Tadasana.",
+      "Gently rest your hands on your thighs or keep arms relaxed by your sides.",
+      "Exhale slowly and drop your chin forward to touch your collarbones.",
+      "Inhale as you slowly rotate your head in a clockwise circle towards the right shoulder, backwards.",
+      "Exhale as you complete the rotation to the left side and bring the head down to the front start position.",
+      "Repeat 5 clockwise circles and then 5 counter-clockwise circles with closed eyes."
+    ],
+    "breathingPattern": {
+      "inhale": "Breathe in slowly when the head moves upward and backwards, opening the front throat.",
+      "exhale": "Breathe out gently as the head drops back to the front, closing the throat chest area.",
+      "holding": "Keep breathing rhythmic and slow. Do not hold the breath during rotation.",
+      "specialTechnique": "Maintain a soundless, continuous stream of deep nasal breathing."
+    },
+    "benefits": {
+      "physical": [
+        "Restores healthy range of motion in the cervical joints.",
+        "Relieves muscular tension in the upper trapezius and splenius capitis.",
+        "Improves nerve communications along the spinal cord."
+      ],
+      "mental": [
+        "Calms cerebral anxiety by relaxing neck tension receptors.",
+        "Acts as a meditative portal post desk work."
+      ],
+      "therapeutic": [
+        "Supports relief from tension headaches and mild neck pain.",
+        "Counteracts chronic postures like forward head carriage."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Sternocleidomastoid",
+        "Splenius capitis"
+      ],
+      "secondary": [
+        "Trapezius upper fibers",
+        "Levator scapulae"
+      ],
+      "joints": [
+        "Atlanto-axial joint",
+        "Cervical facet joints"
+      ]
+    },
+    "commonMistakes": [
+      "Rotating too rapidly, which can cause cervical pinching.",
+      "Raising the shoulders up towards the ears.",
+      "Arching the lower back while head is rotating."
+    ],
+    "precautions": [
+      "Keep movements slow and fluid.",
+      "If you experience vertigo or dizziness, stop rotation immediately."
+    ],
+    "contraindications": "Avoid in cases of acute cervical spondylosis, neck herniation, or severe vertigo.",
+    "modifications": {
+      "easy": "Perform sitting in a stable chair with back supported by a wall.",
+      "props": "Use a small towel behind neck if hyperextending feels tender."
+    },
+    "advancedVariation": "Close eyes and extend hold duration with mindful sensory withdrawal (Pratyahara).",
+    "bestTimeToPractice": "Morning / Empty stomach / Prior to executing deep physical yoga sessions",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "5 to 10 rounds on each side",
+      "rest": "15 seconds"
+    },
+    "preparation": [
+      "Prarthana (Yogic prayer)",
+      "Eye movements"
+    ],
+    "trainerTips": [
+      "Keep your shoulders completely relaxed and dropped down.",
+      "Close the eyes to internalize the movement alignment.",
+      "Do not stretch to the point of discomfort."
+    ]
+  },
+  "ex_shoulder_rotation": {
+    "id": "ex_shoulder_rotation",
+    "name": "Shoulder & Arm Swings (Purna Bhuja)",
+    "sanskritName": "Purna Bhuja",
+    "category": "Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)",
+    "description": "Dynamic circular rotation of arms swinging clockwise and counter-clockwise to mobilize shoulder sockets.",
+    "purpose": "Improve shoulder joint mobility, chest extension, and thoracic flexibility.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "3 minutes",
+    "detailedDescription": "Purna Bhuja is a powerful subtle workout that releases stiffness from the shoulder blades, clavicle bones, and shoulder sockets. By using coordinate dynamic swings, it facilitates thoracic expansion, improves lung breathing capacity, and increases blood circulation into the arms, hands, and upper chest, making it excellent for desk bound professionals.",
+    "instructions": [
+      "Stand tall in Tadasana with feet hip-width apart.",
+      "Clench your fists with thumbnails tucked inside.",
+      "Inhale deeply and swing both arms backward and upward in a clockwise circle.",
+      "Exhale dynamically as the arms swing forward and drop down to the sides.",
+      "Perform 10 clockwise revolutions, then repeat counter-clockwise.",
+      "Bring the arms to rest at your sides and stand silently to absorb thermal flow."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as the arms swing upward and chest expands.",
+      "exhale": "Exhale forcefully through the nostrils as arms descend.",
+      "holding": "N/A",
+      "specialTechnique": "Ujjayi pranayama breathing can be coordinated for better energetic flow."
+    },
+    "benefits": {
+      "physical": [
+        "Unlocks the shoulder glenohumeral joint axis.",
+        "Relieves frozen shoulder stiffness.",
+        "Expands rib cage for greater lung capacity."
+      ],
+      "mental": [
+        "Releases physical trauma and emotional storage locked in the shoulders.",
+        "Increases physical vigor and concentration."
+      ],
+      "therapeutic": [
+        "Reduces upper back hunch (kyphosis).",
+        "Aids recovery from light rotator cuff strains."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Deltoids (anterior, lateral, posterior)",
+        "Rotator cuff muscles"
+      ],
+      "secondary": [
+        "Pectoralis major",
+        "Latissimus dorsi"
+      ],
+      "joints": [
+        "Glenohumeral joint",
+        "Scapulothoracic interface"
+      ]
+    },
+    "commonMistakes": [
+      "Bending the elbows while swinging arms.",
+      "Hunching the back instead of maintaining an upright spine.",
+      "Holding breath throughout."
+    ],
+    "precautions": [
+      "Keep joint swings within safe physiological limits.",
+      "Do not perform if you feel severe pain in the shoulder sockets."
+    ],
+    "contraindications": "Avoid in cases of acute shoulder dislocation, severe frozen shoulder, or recent shoulder reconstructive surgery.",
+    "modifications": {
+      "easy": "Perform one arm swing at a time while holding a stable wall structure.",
+      "props": "Use a yoga strap to lead the arms if rotation is limited."
+    },
+    "advancedVariation": "Increase speed of the swings while maintaining an absolute lock on abdominal muscles.",
+    "bestTimeToPractice": "Morning / Empty stomach / Prior to dynamic yoga postures",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "10 times in clockwise and counter-clockwise direction",
+      "rest": "15 seconds"
+    },
+    "preparation": [
+      "Neck rotation"
+    ],
+    "trainerTips": [
+      "Focus on drawing large circles with your fists.",
+      "Keep the core muscles lightly engaged so you do not arch your lower back."
+    ]
+  },
+  "ex_trunk_twisting": {
+    "id": "ex_trunk_twisting",
+    "name": "Trunk Twisting (Kati Shakti Vikasaka)",
+    "sanskritName": "Kati Shakti Vikasaka",
+    "category": "Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)",
+    "description": "A twisting alignment for the spine structure, mobilizing waist and lower abdomen regions.",
+    "purpose": "Mobilize the lumbar spine and twist transverse abdominis muscles.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "4 minutes",
+    "detailedDescription": "Kati Shakti Vikasaka targets the waist, lower back, and core, nourishing the spinal discs by improving nutrient delivery. Twisting the trunk massages internal abdominal organs like the colon, stomach, and kidneys, promoting peristaltic flow and elimination, which is central to general wellness.",
+    "instructions": [
+      "Stand straight with feet about two feet apart.",
+      "Raise both arms straight out in front at chest height, parallel to the ground.",
+      "Inhale deeply at the center.",
+      "Exhale and twist your torso to the far right, wrapping your left arm around your waist.",
+      "Look over your right shoulder. Keep your feet firmly rooted to avoid twisting your knees.",
+      "Inhale, return to the center, and rotate to the left on the next exhalation."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as you return back to the neutral starting position.",
+      "exhale": "Exhale as you twist to the side, emptying the abdominal cavity.",
+      "holding": "Normal breathing if holding the twist.",
+      "specialTechnique": "Abdominal breathing while twisting builds gut activation."
+    },
+    "benefits": {
+      "physical": [
+        "Unlocks the lower lumbar vertebrae facet joints.",
+        "Strengthens oblique core muscles.",
+        "Reduces excess fat around waistline regions."
+      ],
+      "mental": [
+        "Relieves energetic stagnation around the solar plexus chakra.",
+        "Boosts mental clarity."
+      ],
+      "therapeutic": [
+        "Stimulates digestion and relieves chronic constipation.",
+        "Alleviates lower back aches due to sedentary lifestyle."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "External obliques",
+        "Internal obliques"
+      ],
+      "secondary": [
+        "Erector spinae",
+        "Rectus abdominis"
+      ],
+      "joints": [
+        "Lumbar spine",
+        "Thoracolumbar junction"
+      ]
+    },
+    "commonMistakes": [
+      "Lifting the heels off the ground, which strains knee ligaments.",
+      "Allowing the arms to droop below chest height.",
+      "Collapsing the chest forward."
+    ],
+    "precautions": [
+      "Keep feet flat and aligned.",
+      "Keep spine vertical during translation."
+    ],
+    "contraindications": "Avoid if you suffer from acute lumbar hernia, slipped disk, or have recently undergone abdominal surgery.",
+    "modifications": {
+      "easy": "Perform seated on an armless chair, using the backrest to guide twisting.",
+      "props": "Hold a light yoga block between palms to keep shoulders square."
+    },
+    "advancedVariation": "Perform the rotation faster with dynamic, bellows-like breathing (Bhastrika style).",
+    "bestTimeToPractice": "Morning on empty stomach",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "10 to 15 times on each side",
+      "rest": "20 seconds"
+    },
+    "preparation": [
+      "Shoulder swings"
+    ],
+    "trainerTips": [
+      "Anchor your toes firmly into the yoga mat.",
+      "Keep your chin aligned with the movement of your throat."
+    ]
+  },
+  "ex_ankle_flexing": {
+    "id": "ex_ankle_flexing",
+    "name": "Ankle & Foot Flexing (Pada Mula)",
+    "sanskritName": "Pada Mula Shakti Vikasaka",
+    "category": "Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)",
+    "description": "Gentle flexion, extension, and rotation of ankles and toe joints on the yoga mat.",
+    "purpose": "Mobilize the joints of ankles, calves, and Achilles tendons.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "3 minutes",
+    "detailedDescription": "Pada Mula Shakti Vikasaka is designed to restore flexibility to the foot arches, tarsal and metatarsal bones, and the Achilles tendon. Stretching the ankles stimulates the upward flow of venous blood back to the heart (the calves act as a secondary circulatory pump), checking lower extremity swelling and improving overall balance.",
+    "instructions": [
+      "Sit upright in Dandasana with legs extended straight forward on the mat.",
+      "Place your palms on the floor beside your hips, keep the spine tall.",
+      "Inhale and point the toes forward (plantar flexion) as far as possible.",
+      "Exhale and pull the toes/feet back towards your shins (dorsiflexion).",
+      "Perform ankle rotations clockwise 10 times, followed by counter-clockwise.",
+      "Relax the feet and watch the tingling sensations."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as you flex the foot inward towards your knees.",
+      "exhale": "Exhale as you point toes forward, stretching the instep.",
+      "holding": "Normal breathing during ankle rotation.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Strengthens ligaments surrounding the ankle complexes.",
+        "Improves blood circulation in the calf muscles.",
+        "Relieves muscular tension in the soles of feet."
+      ],
+      "mental": [
+        "Promotes a feeling of being grounded.",
+        "Brings attention to the lower extremities."
+      ],
+      "therapeutic": [
+        "Helps relieve symptoms of plantar fasciitis.",
+        "Reduces flat foot tendencies and ankle swelling."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Tibialis anterior",
+        "Gastrocnemius"
+      ],
+      "secondary": [
+        "Soleus",
+        "Peroneus longus"
+      ],
+      "joints": [
+        "Talocrural joint",
+        "Subtalar joint"
+      ]
+    },
+    "commonMistakes": [
+      "Bending the knees during flexing.",
+      "Slouching the lower back.",
+      "Aggressive quick rotations."
+    ],
+    "precautions": [
+      "Work within a comfortable range of motion.",
+      "Perform slowly to avoid tendon strains."
+    ],
+    "contraindications": "Avoid in cases of acute gout flare-ups, ankle fractures, or severe local ligament tears.",
+    "modifications": {
+      "easy": "Lean back on hands slightly to make sitting more comfortable.",
+      "props": "Loop a yoga belt around foot soles to aid flexion."
+    },
+    "advancedVariation": "Perform ankle rotation while balancing on one foot (standing).",
+    "bestTimeToPractice": "Morning / Evening / After sitting at a desk for long periods",
+    "recommendedDuration": {
+      "hold": "Hold each flexed state for 5 seconds",
+      "repetitions": "15 rotations/flexes",
+      "rest": "10 seconds"
+    },
+    "preparation": [
+      "Trunk twisting"
+    ],
+    "trainerTips": [
+      "Avoid lifting your thighs off the mat.",
+      "Keep all ten toes active and spread them wide during dorsiflexion."
+    ]
+  },
+  "ex_wrist_activation": {
+    "id": "ex_wrist_activation",
+    "name": "Wrist & Finger Activation (Mani Bandha Shakti Vikasaka)",
+    "sanskritName": "Manibandha Shakti Vikasaka",
+    "category": "Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)",
+    "description": "Micro-movements of hand fingers clenching, wrist bending, and circular socket rotations.",
+    "purpose": "Unload joint strain from wrists and fingers, preventing repetitive strain injuries.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "3 minutes",
+    "detailedDescription": "Manibandha Shakti Vikasaka exercises the small bones, tendons, and muscles in the hands, fingers, and wrists. It releases chronic tension buildup from typing, carrying heavy objects, or writing. This practice increases blood flow and prepares the wrists for weight-bearing yoga postures like Downward Dog, Crow Pose, or Plank.",
+    "instructions": [
+      "Sit comfortably or stand with feet together.",
+      "Extend your arms straight out in front at shoulder level, parallel to the ground.",
+      "Clench your fingers into a tight fist with the thumb inside.",
+      "Open your hands and stretch your fingers wide. Repeat 10 times.",
+      "Next, rotate the wrists in circular clockwise movements 10 times, then counter-clockwise.",
+      "Lower your arms and shake out the hands."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as you open and spread the fingers wide.",
+      "exhale": "Exhale as you squeeze fingers into a fist.",
+      "holding": "Normal breathing during rotations.",
+      "specialTechnique": "Deep, slow breathing matches slow finger extensions."
+    },
+    "benefits": {
+      "physical": [
+        "Increases synovial fluid lubrication in the wrist joints.",
+        "Strengthens flexor and extensor forearm muscles.",
+        "Relieves trigger finger issues."
+      ],
+      "mental": [
+        "Directs focus and detail to peripheral limbs.",
+        "Quietens motor nerves."
+      ],
+      "therapeutic": [
+        "Eases symptoms of carpal tunnel syndrome.",
+        "Relieves osteoarthritis joint stiffness in fingers."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Flexor carpi radialis",
+        "Extensor digitorum"
+      ],
+      "secondary": [
+        "Pronator teres",
+        "Palmaris longus"
+      ],
+      "joints": [
+        "Radiocarpal joint",
+        "Interphalangeal joints"
+      ]
+    },
+    "commonMistakes": [
+      "Bending the elbows while doing rotations.",
+      "Drooping the shoulders or rounded chest.",
+      "Moving fingers quickly without intent."
+    ],
+    "precautions": [
+      "Do not rotate with force if pain occurs.",
+      "Keep arms parallel to the ground."
+    ],
+    "contraindications": "Avoid in cases of acute wrist fractures or severe gout inflammation in finger joints.",
+    "modifications": {
+      "easy": "Perform sitting in a chair resting forearms on knees.",
+      "props": "Use a light squeeze ball for index exercises."
+    },
+    "advancedVariation": "Extend arms upward above head and squeeze fingers rapidly (100 reps).",
+    "bestTimeToPractice": "Anytime / Before weight-bearing yoga poses",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "15 rotations",
+      "rest": "15 seconds"
+    },
+    "preparation": [
+      "Ankle flexing"
+    ],
+    "trainerTips": [
+      "Keep the wrist movements isolated without moving your forearms.",
+      "Spread the fingers as wide as stars."
+    ]
+  },
+  "ex_vrikshasana": {
+    "id": "ex_vrikshasana",
+    "name": "Tree Pose (Vrikshasana)",
+    "sanskritName": "Vrikshasana",
+    "category": "Asanas (Yogic Postures & Physical Practice)",
+    "description": "A standing balancing posture that develops muscle tone, physical coordination, and mental focus.",
+    "purpose": "Improve physical balance, build ankle strength, and enhance mindful focus.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Vrikshasana is one of the most popular standing balancing postures in Hatha Yoga. It mimics the stable, grounded nature of a tree. Practicing Tree Pose builds structural support in the standing foot, ankle, and hip socket, and coordinates nerve-muscle pathways. Energetically, it stabilizes the Muladhara (root) chakra, providing a sense of grounding and emotional calmness.",
+    "instructions": [
+      "Stand tall in Tadasana with feet together and arms at your sides.",
+      "Distribute your weight evenly between both feet. Find a fixed focal point (Drishti) on the wall in front of you.",
+      "Bend your right knee, bringing the right foot up. Place the sole of the foot flat on your left inner thigh.",
+      "Ensure the right toes are pointing downwards and the right knee arches out to the side.",
+      "Press the foot into the thigh and the thigh into the foot to create opposing stabilization forces.",
+      "Join your palms at your chest in Anjali Mudra (prayer), or raise them high above the head.",
+      "Hold for 30 to 60 seconds, breathe deeply, then return to Tadasana and switch sides."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as you raise your arms towards the sky, elongating the side ribs.",
+      "exhale": "Exhale as you lower your foot and bring your hands back down in prayer gesture.",
+      "holding": "Keep breathing in a slow, natural, nose-to-belly pattern while balancing.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Strengthens tendons and bones of the ankles, shins, and thighs.",
+        "Stretches the groin, chest, and front shoulders.",
+        "Corrects overall postural balance and kinetic chain alignment."
+      ],
+      "mental": [
+        "Increases focus, confidence, and visual mapping clarity.",
+        "Calms nervous system tremors."
+      ],
+      "therapeutic": [
+        "Supports relief from mild sciatica discomfort by opening the hip rotators.",
+        "Reduces flat foot tendencies."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Tibialis anterior",
+        "Quadriceps femoris",
+        "Gluteus medius"
+      ],
+      "secondary": [
+        "Iliopsoas",
+        "Unyielding rectus abdominis",
+        "Gastrocnemius"
+      ],
+      "joints": [
+        "Hip socket",
+        "Talocrural joint (ankle)",
+        "Knee joint"
+      ]
+    },
+    "commonMistakes": [
+      "Placing the foot sole directly against the knee joint, which can shear the joint capsule.",
+      "Sinking the standing hip outward instead of drawing it upward and inward.",
+      "Allowing the lower back to arch excessively."
+    ],
+    "precautions": [
+      "Never place the foot on the kneecap. Place it high on the inner thigh or low on the inner calf.",
+      "Perform with support if balance is severely unstable."
+    ],
+    "contraindications": "Avoid in cases of severe migraine headaches, active insomnia, or severe osteoarthritis of the knees.",
+    "modifications": {
+      "easy": "Place the right heel against the left ankle with toes resting on the floor (kickstand modification).",
+      "props": "Hold the back of a steady chair or rest one hand on a wall for stabilization support."
+    },
+    "advancedVariation": "Close your eyes while holding Vrikshasana, relying on your inner vestibular proprioception.",
+    "bestTimeToPractice": "Morning / Empty stomach / Prior to executing deep bending postures",
+    "recommendedDuration": {
+      "hold": "30 to 60 seconds per leg",
+      "repetitions": "2 to 3 rounds on each side",
+      "rest": "15 seconds"
+    },
+    "preparation": [
+      "Ankle flexing",
+      "Tadasana"
+    ],
+    "trainerTips": [
+      "Keep your gaze locked flat on a single unmoving point.",
+      "Contract the glutes of the standing leg to push the hips forward."
+    ]
+  },
+  "ex_virabhadrasana_ii": {
+    "id": "ex_virabhadrasana_ii",
+    "name": "Warrior II (Virabhadrasana II)",
+    "sanskritName": "Virabhadrasana II",
+    "category": "Asanas (Yogic Postures & Physical Practice)",
+    "description": "A strong standing pose requiring alignment, strength, stamina, and stability.",
+    "purpose": "Build thigh endurance, open hips, and develop core power.",
+    "difficulty": "Intermediate",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Virabhadrasana II is named after Virabhadra, a fierce warrior created by Lord Shiva. This posture demands courage, focus, and stability, channeling an inner sense of power. It stretches the inner groins, chest, and shoulders while strengthening the legs, hips, and core, teaching the practitioner how to manage challenging situations in life with calm, steady breathing.",
+    "instructions": [
+      "Stand straight in Tadasana. Step feet wide apart, about 3 to 4 feet.",
+      "Turn your right foot out 90 degrees and pivot the left foot slightly inward.",
+      "Align the right heel with the arch of the left foot.",
+      "Inhale, extend the arms out parallel to the ground at shoulder height, palms down.",
+      "Exhale and bend your right knee, aligning it directly over your right ankle.",
+      "Ensure the thigh is parallel to the ground. Keep the torso vertical, tailbone tucked.",
+      "Turn your head and gaze over the fingertips of your right hand. Hold for 5 detailed breaths."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as you step feet apart and stretch arms wide.",
+      "exhale": "Exhale as you sink the hips, bending the front knee.",
+      "holding": "Maintain slow, steady, diaphragmatic breathing. Do not constrict throat.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Strengthens the quad and gluteal muscle groups of the legs.",
+        "Opens the inner thigh, hip flexors, and chest cavity.",
+        "Tones the abdominal core organs."
+      ],
+      "mental": [
+        "Develops stamina, determination, and physical courage.",
+        "Promotes confidence and grounds hyperactive thoughts."
+      ],
+      "therapeutic": [
+        "Reduces flat feet, backache, and improves overall physical endurance.",
+        "Stimulates core digestion."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Quadriceps femoris",
+        "Adductors (inner thigh)",
+        "Deltoids"
+      ],
+      "secondary": [
+        "Gluteus maximus",
+        "Transverse abdominis",
+        "Triceps brachii"
+      ],
+      "joints": [
+        "Hip joints",
+        "Knee joints",
+        "Glenohumeral shoulder joints"
+      ]
+    },
+    "commonMistakes": [
+      "Letting the front knee collapse inward, putting stress on the medial collateral ligament.",
+      "Leaning the torso forward over the front knee instead of keeping it neutral over pelvis.",
+      "Arching the lower back excessively by letting the belly spill forward."
+    ],
+    "precautions": [
+      "Keep the front knee aligned strictly over the center toes.",
+      "Look straight ahead if you have neck stiffness, instead of twisting head."
+    ],
+    "contraindications": "Avoid in cases of recent knee reconstructive surgery, severe hip arthritis, or high blood pressure.",
+    "modifications": {
+      "easy": "Reduce the width of your stance and do not bend the knee as deeply.",
+      "props": "Rest hands on hips instead of reaching arms outward if shoulders tire."
+    },
+    "advancedVariation": "Close the eyes while holding the posture or place the front heel on a yoga block to test balance.",
+    "bestTimeToPractice": "Morning or early evening",
+    "recommendedDuration": {
+      "hold": "30 to 45 seconds per side",
+      "repetitions": "2 to 3 sets",
+      "rest": "30 seconds"
+    },
+    "preparation": [
+      "Vrikshasana",
+      "Hip opening sequence"
+    ],
+    "trainerTips": [
+      "Press firmly into the outer blade of the back foot.",
+      "Imagine someone is pulling your fingertips in opposite directions."
+    ]
+  },
+  "ex_paschimottanasana": {
+    "id": "ex_paschimottanasana",
+    "name": "Seated Forward Bend (Paschimottanasana)",
+    "sanskritName": "Paschimottanasana",
+    "category": "Asanas (Yogic Postures & Physical Practice)",
+    "description": "A seated forward fold stretching the back of the thighs and entire spinal column.",
+    "purpose": "Deep hamstring stretching, spinal decompression, and calming of active nervous state.",
+    "difficulty": "Intermediate",
+    "estimatedDuration": "4 minutes",
+    "detailedDescription": "Paschimottanasana translates to the 'intense stretch of the West.' In traditional yogic literature, the physical back of the body is referred to as the West. This classic fold stretches the hamstrings, calf muscles, lower back, and erector spinae, and massages the digestive organs. It is highly valued for its ability to guide vital energy (prana) into the Sushumna Nadi, leading to deep meditative tranquility.",
+    "instructions": [
+      "Sit upright in Dandasana with legs straight forward. Flex your feet back.",
+      "Inhale, raise your arms high over your head, reaching from the chest.",
+      "Exhale and fold forward from your hip crease. Keep the spine long.",
+      "Reach out to grab your big toes, ankles, outer feet, or shins depending on flexibility.",
+      "Draw the lower belly in and stretch the chest forward. Do not drop the chin.",
+      "On each exhale, sink a little deeper, relaxing the neck. Hold for 1 minute."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale to raise arms, lift chest, and elongate the vertebrae column.",
+      "exhale": "Exhale as you fold forward, compressing the core stomach.",
+      "holding": "Deep, slow breathing into the back of your lungs.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Lengthens the hamstrings, gastroc, and glute muscles.",
+        "Maintains space between the vertebrae discs.",
+        "Tones the kidneys, liver, and pancreas."
+      ],
+      "mental": [
+        "Calms brain waves, relieving moderate stress and insomnia.",
+        "Allows introspection and introverted reflection."
+      ],
+      "therapeutic": [
+        "Helps relieve indigestion issues.",
+        "Reduces backache fatigue by stretching spine tissue."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Hamstrings (biceps femoris, semitendinosus)",
+        "Erector spinae"
+      ],
+      "secondary": [
+        "Gluteus maximus",
+        "Gastrocnemius",
+        "Latissimus dorsi"
+      ],
+      "joints": [
+        "Hip joints",
+        "Intervertebral disc segments"
+      ]
+    },
+    "commonMistakes": [
+      "Rounding the upper back too much, which compresses the chest.",
+      "Pulling aggressively with the arms, placing strain on the lower back.",
+      "Tensing the shoulders up to the neck."
+    ],
+    "precautions": [
+      "Keep a slight bend in your knees if your hamstrings feel tight.",
+      "Keep the neck relaxed and inline with spine."
+    ],
+    "contraindications": "Avoid if you have acute lumbar disc herniations, sciatica trigger pain, or during late pregnancy.",
+    "modifications": {
+      "easy": "Sit on a folded blanket or block to elevate the hips.",
+      "props": "Wrap a yoga strap around foot arches and hold strap to keep back flat."
+    },
+    "advancedVariation": "Place a yoga block beyond the soles of your feet and hold the block with your hands.",
+    "bestTimeToPractice": "After warm-up / Afternoon or evening when body is naturally flexible",
+    "recommendedDuration": {
+      "hold": "1 to 2 minutes",
+      "repetitions": "2 sets",
+      "rest": "30 seconds"
+    },
+    "preparation": [
+      "Pada Mula flexing",
+      "Core twistings"
+    ],
+    "trainerTips": [
+      "Think about bringing your chest to your big toes, not your nose to your knees.",
+      "Pull the belly button in to make room for folding."
+    ]
+  },
+  "ex_chakrasana": {
+    "id": "ex_chakrasana",
+    "name": "Wheel Pose (Chakrasana / Urdhva Dhanurasana)",
+    "sanskritName": "Chakrasana / Urdhva Dhanurasana",
+    "category": "Asanas (Yogic Postures & Physical Practice)",
+    "description": "An advanced backbend designed to open up the chest, front torso, and shoulder joints.",
+    "purpose": "Expand chest cavity, strengthen wrists and thighs, and stimulate adrenal systems.",
+    "difficulty": "Advanced",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Chakrasana (Wheel Pose), also known as Urdhva Dhanurasana (Upward Bow Pose), is a deep, athletic backbend. It requires integration of arm strength, wrist flexibility, glute engagement, and quadricep extension. By reversing the spine's natural curvature, it stimulates the sympathetic nervous system, boosting energy and balancing the Anahata (heart) chakra.",
+    "instructions": [
+      "Lie flat on your back on the yoga mat.",
+      "Bend your knees and place your feet flat. Heels close to the sitting bones.",
+      "Raise your arms and place palms flat on the mat beside your ears, fingers pointing to your feet.",
+      "Inhale, press your feet and hands down, lift your hips and torso, resting the crown of your head on the mat first.",
+      "Align your elbows parallel, tucking them in closely.",
+      "Inhale, press down strongly, straighten your arms, lifting the head and body off the floor.",
+      "Arch your back completely. Hold for 3 to 5 breaths, then slowly tuck chin and lower down."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale deeply as you press down to lift the body off the mat.",
+      "exhale": "Exhale as you descend, vertebra by vertebra, to a resting position.",
+      "holding": "Maintain slow, chest-centric breath. Avoid holding breath while in the arch.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Stretches the whole chest cavity, lungs, and hip flexors.",
+        "Strengthens wrists, arms, shoulders, spine, and thighs.",
+        "Massages adrenal glands, releasing fresh energy."
+      ],
+      "mental": [
+        "Combats depressive thoughts and boosts energy.",
+        "Cultivates physical fearlessness."
+      ],
+      "therapeutic": [
+        "Helps relieve asthma by opening chest tissues.",
+        "Stretches thoracic spine tightness."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Erector spinae",
+        "Quadriceps femoris",
+        "Triceps brachii"
+      ],
+      "secondary": [
+        "Gluteus maximus",
+        "Pectoralis major",
+        "Wrist flexors"
+      ],
+      "joints": [
+        "Entire spinal column",
+        "Glenohumeral shoulder joints",
+        "Wrists"
+      ]
+    },
+    "commonMistakes": [
+      "Letting the elbows flare out to the sides.",
+      "Turning the toes outward, which pinches the lower back.",
+      "Holding breath while arches are held."
+    ],
+    "precautions": [
+      "Elbows must remain parallel during transition.",
+      "Warm up wrists and spine beforehand."
+    ],
+    "contraindications": "Avoid in cases of severe high blood pressure, carpal tunnel syndrome, heart conditions, herniated spinal disk, or pregnancy.",
+    "modifications": {
+      "easy": "Perform Supported Bridge Pose (Setu Bandha) using a block under the sacrum.",
+      "props": "Place yoga blocks against a wall, sloping them slightly, and rest hands on blocks."
+    },
+    "advancedVariation": "Walk hands closer to feet, or raise one leg straight up towards the ceiling while balancing (Eka Pada Urdhva Dhanurasana).",
+    "bestTimeToPractice": "After thorough warm-up and building spine flexibility",
+    "recommendedDuration": {
+      "hold": "15 to 30 seconds",
+      "repetitions": "2 to 3 sets",
+      "rest": "45 seconds"
+    },
+    "preparation": [
+      "Supported Bridge Pose",
+      "Cobra Pose",
+      "Wrist activation"
+    ],
+    "trainerTips": [
+      "Press down into your heels to engage the front thighs.",
+      "Make sure you relax your head entirely, looking at the floor between your hands."
+    ]
+  },
+  "ex_ardha_matsyendrasana": {
+    "id": "ex_ardha_matsyendrasana",
+    "name": "Half Lord of the Fishes (Ardha Matsyendrasana)",
+    "sanskritName": "Ardha Matsyendrasana",
+    "category": "Asanas (Yogic Postures & Physical Practice)",
+    "description": "A seated spinal twist posture which opens hips and enhances digestion.",
+    "purpose": "Restore spinal rotation flexibility and massage internal digestive tract.",
+    "difficulty": "Intermediate",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Ardha Matsyendrasana is a classic seated twist posture named after Yogi Matsyendranath. It twists the entire length of the spine, helping to restore rotational range of motion in the thoracic and lumbar spinal segments. The twist compresses the abdominal cavity, creating a squeeze-and-release dynamic that flushes internal organs with fresh blood.",
+    "instructions": [
+      "Sit tall on the mat with your legs extended straight forward (Dandasana).",
+      "Bend your left knee and place the left foot flat on the floor outside your right knee.",
+      "Bend your right knee, tucking the right foot close to your outer left hip.",
+      "Inhale, raise your right arm straight up to lengthen the spine.",
+      "Exhale, twist your torso to the left. Bring your right elbow to the outside of your left knee.",
+      "Place your left hand on the floor behind your tailbone for stabilization.",
+      "Gaze over your left shoulder. Hold for 30 seconds, then switch sides."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale to sit taller and create space between the spinal discs.",
+      "exhale": "Exhale to twist deeper, pulling the lower belly back.",
+      "holding": "Maintain slow, continuous abdominal breathing.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Stretches the outer hips, obliques, and shoulders.",
+        "Increases spinal twist flexibility.",
+        "Tones transverse abdominal organs."
+      ],
+      "mental": [
+        "Soothes hyperactive minds and improves concentration.",
+        "Releases deep emotional physical tension."
+      ],
+      "therapeutic": [
+        "Aids in relieving indigestion and flatulence.",
+        "Soothes lower back discomfort."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Erector spinae",
+        "Multifidus",
+        "Piriformis"
+      ],
+      "secondary": [
+        "Intercostals",
+        "Gluteus medius",
+        "Psoas major"
+      ],
+      "joints": [
+        "Thoracic spine joints",
+        "Hip socket",
+        "Lumbosacral joint"
+      ]
+    },
+    "commonMistakes": [
+      "Slouching the back, which compresses the lumbar spine during twisting.",
+      "Using hand leverage to pull too hard into the twist, bypassing core strength.",
+      "Lifting the left sitting bone off the floor."
+    ],
+    "precautions": [
+      "Keep both sit bones firmly grounded.",
+      "Twist from the upper chest first, not the low lumbar."
+    ],
+    "contraindications": "Avoid in cases of acute spinal slipped discs, back injury, severe hernia, or pregnancy.",
+    "modifications": {
+      "easy": "Keep the bottom right leg straight forward instead of bending it.",
+      "props": "Sit on a folded blanket to tilt the pelvis forward and keep back upright."
+    },
+    "advancedVariation": "Wrap your right arm through the loop under your left thigh and join hands behind the back (Bind).",
+    "bestTimeToPractice": "After warm-up / Afternoon or evening",
+    "recommendedDuration": {
+      "hold": "30 to 45 seconds per side",
+      "repetitions": "2 sets on each side",
+      "rest": "20 seconds"
+    },
+    "preparation": [
+      "Trunk twisting",
+      "Seated Forward Bend"
+    ],
+    "trainerTips": [
+      "Sit evenly on both sit bones.",
+      "Twist from the chest, keeping your collarbones wide."
+    ]
+  },
+  "ex_nadi_shodhana": {
+    "id": "ex_nadi_shodhana",
+    "name": "Alternate Nostril Breathing (Nadi Shodhana)",
+    "sanskritName": "Nadi Shodhana",
+    "category": "Pranayama (Breathing Techniques & Energy Regulation)",
+    "description": "A meditative pranayama breathing method that purifies the nadis (energy channels).",
+    "purpose": "Balance left and right brain hemispheres and calm autonomic nervous system.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Nadi Shodhana means 'channel purifying' in Sanskrit. This pranayama balances the Ida (cooling/lunar) and Pingala (warming/solar) energy channels. By regulating breathing in alternate nostrils, it coordinates sympathetic and parasympathetic nerves, bringing the mind into a quiet, integrated state. It is the premiere preparation practice for meditation.",
+    "instructions": [
+      "Sit in a comfortable crossed-leg posture (Sukhasana, Padmasana or Siddhasana). Keep the spine vertically straight.",
+      "Rest your left hand on the left knee in Jnana Mudra (index and thumb touch).",
+      "Bring the right hand up to the face. Fold index and middle fingers down (Vishnu Mudra).",
+      "Close the right nostril with your right thumb. Inhale deeply through the left nostril for 4 counts.",
+      "Close the left nostril with your ring finger and release the right nostril. Exhale through the right for 4 counts.",
+      "Inhale through the right nostril for 4 counts, then close it. Exhale through the left for 4 counts.",
+      "This completes one round. Perform 10 rounds."
+    ],
+    "breathingPattern": {
+      "inhale": "Slow, deep, silent inhalation without sound.",
+      "exhale": "Controlled, slow exhalation of equal length to inhalation.",
+      "holding": "No breath locks for beginners. Maintain a steady flow.",
+      "specialTechnique": "1:1 ratio (4 seconds inhale, 4 seconds exhale)."
+    },
+    "benefits": {
+      "physical": [
+        "Unblocks nasal airway resistance.",
+        "Supplies highly oxygenated blood to brain cells.",
+        "Slows heart rate and cardiac workload."
+      ],
+      "mental": [
+        "Reduces stress, anxiety, and calms racing thoughts.",
+        "Balances the left logical and right analytical brain lobes."
+      ],
+      "therapeutic": [
+        "Improves respiratory stamina.",
+        "Relieves insomnia and high stress levels."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Diaphragm",
+        "Intercostals"
+      ],
+      "secondary": [
+        "Abdominals",
+        "Scalene neck muscles"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Breathing too loudly, which shows that you are forcing the breath.",
+      "Leaning the chest or tilting head sideways while raising hand.",
+      "Applying too much finger pressure on the nostrils."
+    ],
+    "precautions": [
+      "Keep the breath gentle and natural.",
+      "Keep your shoulders relaxed."
+    ],
+    "contraindications": "None for the basic version. Avoid if you have absolute nasal blockage due to flu or sinus infections.",
+    "modifications": {
+      "easy": "Sit on a chair with feet flat, resting the right elbow on the left palm for arm support.",
+      "props": "Sit on a meditation cushion to support the spine."
+    },
+    "advancedVariation": "Incorporate breath holding (Antar Kumbhaka) and chin lock (Jalandhara Bandha) in 1:4:2 ratio under a guide.",
+    "bestTimeToPractice": "Morning / Before meditation / Empty stomach",
+    "recommendedDuration": {
+      "hold": "N/A (for beginners)",
+      "repetitions": "10 to 15 rounds",
+      "rest": "1 minute sitting silently"
+    },
+    "preparation": [
+      "Subtle warm-ups",
+      "Spine stretches"
+    ],
+    "trainerTips": [
+      "Relax your face and jaw completely.",
+      "Let each breath flow as silently as thread slipping through a needle."
+    ]
+  },
+  "ex_bhramari": {
+    "id": "ex_bhramari",
+    "name": "Humming Bee Breath (Bhramari)",
+    "sanskritName": "Bhramari",
+    "category": "Pranayama (Breathing Techniques & Energy Regulation)",
+    "description": "A calming breathing practice characterized by a low humming pitch sound mimicking a bee.",
+    "purpose": "Quiet the mind, relieve nervous tension, and release nitric oxide.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "3 minutes",
+    "detailedDescription": "Bhramari is named after the black Indian bee, Bhramari. The humming vibration stimulates the vagus nerve and triggers the release of nitric oxide in the sinuses, lowering blood pressure and switching the body into rest-and-digest mode. The resonance inside the skull cuts off external sensory stimulation, which quickly calms the mind.",
+    "instructions": [
+      "Sit in a comfortable crossed-leg posture with eyes closed.",
+      "Optionally, use Shanmukhi Mudra: Close ear flaps with thumbs, rest index fingers on eyelids, middle fingers on nostrils, and ring/pinky fingers on lips.",
+      "Alternatively, simply close eyes and place index fingertips on the outer ear cartilage.",
+      "Inhale deeply through both nostrils, expanding the chest.",
+      "Exhale slowly and smoothly, closing your mouth and producing a steady, soft humming sound ('Mmm') from the throat.",
+      "Feel the sound waves vibrating your cheeks, teeth, skull, and brain.",
+      "Repeat for 5 cycles, then rest hands on knees and observe."
+    ],
+    "breathingPattern": {
+      "inhale": "Deep, slow, expansive nasal breath.",
+      "exhale": "Long, slow exhalation accompanied by throat humming.",
+      "holding": "No holding of breath.",
+      "specialTechnique": "Humming sound should be kept at a steady, relaxing pitch."
+    },
+    "benefits": {
+      "physical": [
+        "Stimulates the throat nerve nodes, activating the parasympathetic response.",
+        "Increases sinus ventilation and helps release nasal blockages.",
+        "Lowers blood pressure."
+      ],
+      "mental": [
+        "Quiets circular thinking, irritability, and anger.",
+        "Helps relieve insomnia."
+      ],
+      "therapeutic": [
+        "Aids thyroid regulation through throat vibrations.",
+        "Reduces stress-related headaches."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Diaphragm",
+        "Laryngeal throat muscles"
+      ],
+      "secondary": [
+        "Intercostals",
+        "Pharyngeal structures"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Pressing on the eyeballs too hard when holding mudra.",
+      "Humming too loudly, which strains the vocal cords.",
+      "Rounding the spine while holding the posture."
+    ],
+    "precautions": [
+      "Hum gently and feel the vibrations.",
+      "Do not insert fingers directly into ear canals."
+    ],
+    "contraindications": "Do not practice lying down. Avoid in cases of acute ear infections or severe depression.",
+    "modifications": {
+      "easy": "Do not use Shanmukhi Mudra; simply sit with hands in lap and eyes closed, humming softly.",
+      "props": "Use a back support chair."
+    },
+    "advancedVariation": "Hold Kechari Mudra (turning the tongue tip backward to touch the soft palate) while humming.",
+    "bestTimeToPractice": "Evening / Before bedtime / Post dynamic asana practices",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "5 to 9 rounds",
+      "rest": "1 minute sitting silently"
+    },
+    "preparation": [
+      "Alternate Nostril Breathing"
+    ],
+    "trainerTips": [
+      "Keep your teeth slightly apart inside your closed lips to maximize the humming vibration.",
+      "Focus your mind on the space between your eyebrows."
+    ]
+  },
+  "ex_kapalabhati_asana": {
+    "id": "ex_kapalabhati_asana",
+    "name": "Abdominal Cleansing (Kapalabhati)",
+    "sanskritName": "Kapalabhati",
+    "category": "Pranayama (Breathing Techniques & Energy Regulation)",
+    "description": "A powerful internal purification work using active, forceful exhalation and passive inhalation.",
+    "purpose": "Cleanse airways, stimulate digestive system, and clear mental sluggishness.",
+    "difficulty": "Intermediate",
+    "estimatedDuration": "4 minutes",
+    "detailedDescription": "Kapalabhati translates to 'skull shining' in Sanskrit. It is technically one of the six classic purification actions (Shatkarmas), as it clears the frontal sinuses and expels stale carbon dioxide from the lower lungs. The rapid, active contractions of the abdominal wall tone the stomach muscles and stimulate the internal organs, boosting cellular metabolism.",
+    "instructions": [
+      "Sit in a comfortable crossed-leg posture with your spine straight.",
+      "Place your hands on your knees in Jnana Mudra, palms facing up.",
+      "Inhale deeply through both nostrils, allowing your belly to expand.",
+      "Contract your abdominal muscles quickly and forcefully, pushing a short burst of air out through your nose.",
+      "Relax your belly immediately. Inhalation will happen automatically as your abdomen relaxes.",
+      "Perform these exhalations at a rate of 1 stroke per second.",
+      "Perform a round of 20 to 30 strokes, then take a deep breath and rest."
+    ],
+    "breathingPattern": {
+      "inhale": "Passive, automatic inhalation when the abdominal muscles relax.",
+      "exhale": "Active, sharp, quick exhalation through the nose.",
+      "holding": "Resting retention after completing a round.",
+      "specialTechnique": "Forced diaphragm-based exhalation."
+    },
+    "benefits": {
+      "physical": [
+        "Expels stagnant air and carbon dioxide from the lungs.",
+        "Tones abdominal muscles and diaphragm.",
+        "Stimulates digestion, metabolic fire (Agni), and helps balance blood sugar."
+      ],
+      "mental": [
+        "Clears mental fog and lethargy, leaving the mind alert.",
+        "Activates the brain's sensory centers."
+      ],
+      "therapeutic": [
+        "Aids in relieving chronic sinus blockages.",
+        "Reduces lethargy and sluggishness."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Rectus abdominis",
+        "Diaphragm",
+        "Transverse abdominis"
+      ],
+      "secondary": [
+        "Internal/External obliques",
+        "Pectoralis minor"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Moving the shoulders, chest, or face during strokes. Keep the movements isolated to your lower belly.",
+      "Inhaling actively, which throws off the rhythm.",
+      "Performing on a full stomach, causing cramping."
+    ],
+    "precautions": [
+      "Keep strokes steady and rhythmic.",
+      "Stop immediately if you experience dizziness or side cramps."
+    ],
+    "contraindications": "Avoid in cases of pregnancy, high blood pressure, cardiac disease, hernia, gastric ulcers, or vertigo.",
+    "modifications": {
+      "easy": "Reduce the speed of contractions to 1 stroke every 2 seconds, performing only 10 strokes per round.",
+      "props": "Sit on a chair with back support."
+    },
+    "advancedVariation": "Perform 120 strokes in one round, followed by long internal breath holding (Bahya Kumbhaka) and bandhas.",
+    "bestTimeToPractice": "Morning / Strictly on an empty stomach / Before meditation",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "2 to 3 rounds of 30 strokes",
+      "rest": "30 seconds between rounds"
+    },
+    "preparation": [
+      "Subtle warm-ups"
+    ],
+    "trainerTips": [
+      "Keep your spine tall and chest stationary.",
+      "Imagine cleaning dust off a mirror with a single quick puff of air."
+    ]
+  },
+  "ex_sheetali": {
+    "id": "ex_sheetali",
+    "name": "Cooling Breath (Sheetali / Sheetkari)",
+    "sanskritName": "Sheetali / Sheetkari",
+    "category": "Pranayama (Breathing Techniques & Energy Regulation)",
+    "description": "Breathing technique utilizing a folded hollow tongue to lower body temperature.",
+    "purpose": "Reduce core body heat, soothe acidity, and calm nervous system.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "3 minutes",
+    "detailedDescription": "Sheetali and Sheetkari are cooling breathing techniques designed to lower body temperature. In Sheetali, the tongue is curled into a tube, while Sheetkari is practiced by drawing air through clenched teeth if the practitioner cannot curl their tongue. As air passes over the wet tongue, it creates a cooling effect that calms the nerves, quenches thirst, and lowers blood pressure.",
+    "instructions": [
+      "Sit in a comfortable crossed-leg posture with eyes closed.",
+      "Stick your tongue out slightly and roll the sides upward to form a tube shape.",
+      "Inhale slowly and deeply through this rolled tongue tube, feeling a cool sensation in your throat.",
+      "Draw the tongue back inside, close your mouth, and exhale slowly through your nose.",
+      "If you cannot roll your tongue, smile and clench your teeth lightly (Sheetkari). Inhale through your teeth.",
+      "Close mouth and exhale through nose. Repeat for 10 rounds."
+    ],
+    "breathingPattern": {
+      "inhale": "Slow inhalation through the rolled tongue (Sheetali) or clenched teeth (Sheetkari).",
+      "exhale": "Slow, warm exhalation through both nostrils with mouth closed.",
+      "holding": "No breath folding.",
+      "specialTechnique": "Cooling inhalation."
+    },
+    "benefits": {
+      "physical": [
+        "Lowers overall core body temperature.",
+        "Quenches psychological thirst and mitigates hunger cravings.",
+        "Calms high blood pressure."
+      ],
+      "mental": [
+        "Calms irritation, anger, and anxiety.",
+        "Soothes hyperactive, stressed minds."
+      ],
+      "therapeutic": [
+        "Reduces hyperacidity and stomach ulcer heat.",
+        "Calms skin rashes associated with excess heat."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Diaphragm",
+        "Transverse intrinsic tongue muscle"
+      ],
+      "secondary": [
+        "Hyoglossus neck muscles",
+        "Intercostals"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Practicing in dusty or polluted air, bypassing nasal filter passage protection.",
+      "Exhaling through the mouth instead of the nose.",
+      "Clenching teeth too hard during Sheetkari."
+    ],
+    "precautions": [
+      "Avoid practicing during cold seasons.",
+      "Ensure the air is clean and warm."
+    ],
+    "contraindications": "Contraindicated for individuals suffering from asthma, chronic bronchitis, low blood pressure, or a severe chest cold.",
+    "modifications": {
+      "easy": "Perform Sheetkari (breathing through teeth) if rolling the tongue feels impossible.",
+      "props": "Sit on a chair."
+    },
+    "advancedVariation": "Hold the breath (Antar Kumbhaka) and apply Jalandhara Bandha (chin lock) for 5 seconds before exhaling.",
+    "bestTimeToPractice": "Hot weather / Afternoon / During moments of stress or anger",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "10 to 15 rounds",
+      "rest": "30 seconds sitting quietly"
+    },
+    "preparation": [
+      "Humming Bee Breath"
+    ],
+    "trainerTips": [
+      "Focus your mind on the cooling sensation on the tip and sides of your tongue.",
+      "Relax your face and mouth."
+    ]
+  },
+  "ex_group_breathwork": {
+    "id": "ex_group_breathwork",
+    "name": "Sync Breath Circle (Group Breathwork)",
+    "sanskritName": "Saha Prana Kriya",
+    "category": "Pranayama (Breathing Techniques & Energy Regulation)",
+    "description": "Synchronized group pranayama breathing sequence creating high collective energy resonance.",
+    "purpose": "Unify breathing rhythms, build community connection, and reduce collective stress.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "10 minutes",
+    "detailedDescription": "Group Breathwork uses synchronized breathing patterns to build a shared sense of energy and connection (the 'collective resonance' effect). Under a guide's lead, the group aligns their inhales and exhales, which synchronizes heart rate variability (HRV) among participants, creating a calm, supportive group environment.",
+    "instructions": [
+      "Sit in a circle with other practitioners on cushions or mats.",
+      "Rest hands in Jnana Mudra on your knees and close your eyes.",
+      "Listen to the guide's voice count to align group breath timing.",
+      "We will inhale together for 4 counts, hold for 4 counts, and exhale together for 4 counts.",
+      "Focus on the sound of the group breathing together.",
+      "Follow the sequence for 10 minutes, then sit in silence together."
+    ],
+    "breathingPattern": {
+      "inhale": "Slow, deep, group-aligned inhalation.",
+      "exhale": "Quiet, steady, group-aligned exhalation.",
+      "holding": "Brief 4-count hold at the top of the breath.",
+      "specialTechnique": "Box breathing (4-4-4-4 seconds sequence)."
+    },
+    "benefits": {
+      "physical": [
+        "Increases oxygen uptake through group rhythm pacing.",
+        "Promotes lung expansion and stretches chest muscles.",
+        "Balances heart rate variability."
+      ],
+      "mental": [
+        "Deconstructs isolation feelings, fostering a sense of community.",
+        "Deepens empathy and mutual support."
+      ],
+      "therapeutic": [
+        "Lowers cortisol stress hormones.",
+        "Aligns hyperactive breathing habits."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Diaphragm",
+        "Intercostals"
+      ],
+      "secondary": [
+        "Abdominals",
+        "Trapezius"
+      ],
+      "joints": [
+        "Thoracic rib facet joints"
+      ]
+    },
+    "commonMistakes": [
+      "Trying to breath louder than others in the circle, throwing off your natural rhythm.",
+      "Forcing the hold phase, causing panicky breathing.",
+      "Slouching during the session."
+    ],
+    "precautions": [
+      "Breathe comfortably within your own lung capacity.",
+      "Communicate with the instructor if you feel dizzy."
+    ],
+    "contraindications": "None for basic box breathing. Avoid deep, fast breathing modifications if you have a history of panic attacks or epilepsy.",
+    "modifications": {
+      "easy": "Skip the hold phase; focus on equal length inhales and exhales (Sama Vritti).",
+      "props": "Sit on a chair or prop yourself up with cushions."
+    },
+    "advancedVariation": "Perform with extended breath hold times (up to 8 counts) and include pelvic floor engage (Mula Bandha).",
+    "bestTimeToPractice": "Yogic workshops / Group classes / Beginning of a shared team retreat",
+    "recommendedDuration": {
+      "hold": "4 seconds",
+      "repetitions": "10 minutes session",
+      "rest": "2 minutes of quiet sitting"
+    },
+    "preparation": [
+      "Alternate Nostril Breathing"
+    ],
+    "trainerTips": [
+      "Listen to the sound of the room's breath to stay in sync.",
+      "Keep your throat soft and open."
+    ]
+  },
+  "ex_seated_meditation": {
+    "id": "ex_seated_meditation",
+    "name": "Classical Seated Meditation (Dhyana)",
+    "sanskritName": "Dhyana",
+    "category": "Meditation (Dhyana & Mindfulness)",
+    "description": "Traditional seated concentration focusing on breath flow, mantras, or inner cosmic space.",
+    "purpose": "Quiet mental activity, build long term focus, and experience inner stillness.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "10 minutes",
+    "detailedDescription": "Dhyana is the seventh limb of Ashtanga Yoga, representing meditation. It builds upon concentration (Dharana) and leads to absorption (Samadhi). In this practice, the meditator keeps their spine tall to enable energy flow and focuses on a single object, such as the breath, a mantra, or the space of the heart (Chidakasha). This quiet concentration calms brain waves, moving them into alpha and theta states.",
+    "instructions": [
+      "Find a quiet room. Sit on a bolster, pillow, or chair keeping the spine naturally tall.",
+      "Cross your legs in Sukhasana (Easy Pose) or Padmasana (Lotus Pose).",
+      "Rest your hands on your knees in Jnana Mudra or in your lap in Dhyana Mudra.",
+      "Gently close your eyes, relax your face, eyes, and jaw.",
+      "Bring your attention to the breath at the tip of your nostrils or the rise of your belly.",
+      "When thoughts arise, notice them without judgment, and gently guide your attention back to the breath."
+    ],
+    "breathingPattern": {
+      "inhale": "Natural, soft, involuntary nasal inhalation.",
+      "exhale": "Quiet, steady, warm nasal exhalation.",
+      "holding": "No holding of breath. Let the breath settle into its own rhythm.",
+      "specialTechnique": "Mindful breath observation (Anapanasati)."
+    },
+    "benefits": {
+      "physical": [
+        "Lowers heart rate and blood pressure.",
+        "Reduces stress-related muscle tightness.",
+        "Improves neuroplasticity and memory retention."
+      ],
+      "mental": [
+        "Significantly reduces anxiety, stress, and circular thinking.",
+        "Increases focus and emotional resilience."
+      ],
+      "therapeutic": [
+        "Soothes chronic tension and insomnia.",
+        "Aids emotional healing and stress management."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Erector spinae (spine posture)",
+        "Lower back stabilizers"
+      ],
+      "secondary": [
+        "Abdominal wall muscles",
+        "Pelvic floor muscles"
+      ],
+      "joints": [
+        "Lumbar disc junctions",
+        "Hip sockets"
+      ]
+    },
+    "commonMistakes": [
+      "Slouching, which restricts breathing passages and causes sleepiness.",
+      "Fighting thoughts actively, which creates more mental noise.",
+      "Squeezing the eyes shut or tensing the face."
+    ],
+    "precautions": [
+      "If you experience hip or knee pain, adjust your posture.",
+      "Sitting tall is key to staying alert."
+    ],
+    "contraindications": "None. Persons with severe clinical psychosis should practice simple breath observation under a therapist's guidance.",
+    "modifications": {
+      "easy": "Sit on a straight-backed chair, keeping both feet flat on the floor.",
+      "props": "Use a wall support for the back and place cushions under the knees."
+    },
+    "advancedVariation": "Practice holding breath locks (Kumbhakas) while working with visual mudras under guidance.",
+    "bestTimeToPractice": "Early morning / Dawn / Before sleep / After physical yoga poses",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "10 to 20 minutes daily",
+      "rest": "1 minute transition"
+    },
+    "preparation": [
+      "Alternate Nostril Breathing",
+      "Subtle neck rotations"
+    ],
+    "trainerTips": [
+      "Do not try to stop thoughts; simply watch them like clouds passing in the sky.",
+      "Keep a soft, inner smile on your face."
+    ]
+  },
+  "ex_dhyana_mudra_detail": {
+    "id": "ex_dhyana_mudra_detail",
+    "name": "Dhyana Mudra Practice",
+    "sanskritName": "Dhyana Mudra",
+    "category": "Meditation (Dhyana & Mindfulness)",
+    "description": "Seated focus focusing on the hands resting in Dhyana Mudra to channel inner meditative energy.",
+    "purpose": "Channel life energy, focus the mind, and balance left and right body sides.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Dhyana Mudra is the gesture of meditation, widely seen in representations of the Buddha. The hands are placed in the lap, right holding left, with thumb tips touching. This creates an energetic circuit (Prana loop) that helps ground the body, balances the sensory-motor cortex, and centers the mind, supporting a deep state of quiet contemplation.",
+    "instructions": [
+      "Sit in a comfortable crossed-leg posture with your spine straight.",
+      "Rest your hands in your lap, close to the lower abdomen.",
+      "Place your right hand flat on top of your left hand, palms facing upward.",
+      "Bring the tips of your thumbs together to touch lightly, creating an oval shape.",
+      "Keep your shoulders relaxed, arms soft, and elbows held slightly away from the torso.",
+      "Close the eyes and focus on the light touch of the thumbs."
+    ],
+    "breathingPattern": {
+      "inhale": "Natural, soft, deep nasal inhalation.",
+      "exhale": "Quiet, steady nasal exhalation.",
+      "holding": "No breath holds.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Quiets the sensory-motor cortex in the hands.",
+        "Relieves tendon tension in the hands and wrists.",
+        "Encourages tall seated alignment."
+      ],
+      "mental": [
+        "Helps ground nervous energy and brings focus back to the center.",
+        "Assists in clearing mental distractions."
+      ],
+      "therapeutic": [
+        "Reduces stress-related muscle tightness.",
+        "Relieves cognitive strain."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Forearm flexors",
+        "Hand intrinsic muscles"
+      ],
+      "secondary": [
+        "Shoulders (deltoids) stabilizing alignment",
+        "Spinal extensors"
+      ],
+      "joints": [
+        "Wrist bones",
+        "Interphalangeal hand joints"
+      ]
+    },
+    "commonMistakes": [
+      "Letting the shoulders sag or hunch forward.",
+      "Pressing the thumbs together too hard, creating tension.",
+      "Resting the hands too low, causing forward slouching."
+    ],
+    "precautions": [
+      "Maintain a light touch between the thumbs.",
+      "Keep elbows relaxed."
+    ],
+    "contraindications": "None.",
+    "modifications": {
+      "easy": "Rest your hands on a small pillow in your lap to avoid pulling on the shoulders.",
+      "props": "Use a cushion under knees."
+    },
+    "advancedVariation": "Incorporate internal visualization of light at the solar plexus chakra.",
+    "bestTimeToPractice": "Before meditation / During seated reflection",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "5 to 10 minutes",
+      "rest": "1 minute"
+    },
+    "preparation": [
+      "Wrist activation"
+    ],
+    "trainerTips": [
+      "Keep the touch of the thumbs as light as a single sheet of paper.",
+      "Let the chest feel spacious and open."
+    ]
+  },
+  "ex_sunrise_meditation": {
+    "id": "ex_sunrise_meditation",
+    "name": "Sunrise Outdoor Meditation",
+    "sanskritName": "Pratah-Sandhya Dhyana",
+    "category": "Meditation (Dhyana & Mindfulness)",
+    "description": "Quiet meditative focus performed outdoors during sunrise to balance cardiac rhythm with solar light.",
+    "purpose": "Reset circadian rhythm, absorb natural light energy, and build a feeling of gratitude.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "15 minutes",
+    "detailedDescription": "Pratah-Sandhya Dhyana is practiced facing the rising sun during 'Suryodaya' (sunrise). The ambient temperature, clean morning air, and orange-spectrum light waves stimulate the pineal gland. This outdoor practice resets the body's sleep-wake cycle, balances hormone levels, and connects the practitioner with the cycle of nature.",
+    "instructions": [
+      "Find a quiet outdoor spot facing East, just before sunrise.",
+      "Sit on a dry blanket or cushion keeping the spine tall.",
+      "Close the eyes or keep them open slightly, looking at the morning light.",
+      "Feel the warm morning sun rays on your face, forehead, and chest.",
+      "Breathe in the clean morning air deeply.",
+      "Focus your mind on the solar plexus area behind the navel, imagining a warm bright sun within."
+    ],
+    "breathingPattern": {
+      "inhale": "Slow, deep inhalation to fill the lungs with clean air.",
+      "exhale": "Slow, relaxed exhalation to let go of any tension.",
+      "holding": "No breath holding.",
+      "specialTechnique": "Synchronize inhales with a quiet feeling of drawing in light."
+    },
+    "benefits": {
+      "physical": [
+        "Helps regulate the pineal gland and cortisol production.",
+        "Optimizes vitamin D synthesis in the skin.",
+        "Improves respiratory health with clean air."
+      ],
+      "mental": [
+        "Improves mood and sets a positive tone for the day.",
+        "Builds a feeling of connection and peace."
+      ],
+      "therapeutic": [
+        "Helps relieve seasonal depression.",
+        "Soothes nervous strain."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Spinal stabilizers",
+        "Erector spinae"
+      ],
+      "secondary": [
+        "Diaphragm",
+        "Neck flexors"
+      ],
+      "joints": [
+        "Vertebral joints"
+      ]
+    },
+    "commonMistakes": [
+      "Staring directly at the bright sun with open eyes (keep eyes closed or squinted).",
+      "Sitting on damp or cold grass directly without any dry cushion layers.",
+      "Slouching forward."
+    ],
+    "precautions": [
+      "Keep eyes closed or look down at the floor.",
+      "Dress warmly if morning air is brisk."
+    ],
+    "contraindications": "None.",
+    "modifications": {
+      "easy": "Sit on a chair on a balcony facing East.",
+      "props": "Use a warm blanket to wrap the shoulders."
+    },
+    "advancedVariation": "Chant the Gayatri Mantra quietly during the sunrise meditation.",
+    "bestTimeToPractice": "Exactly at dawn / Sunrise time",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "10 to 15 minutes",
+      "rest": "1 minute"
+    },
+    "preparation": [
+      "Neck warm-ups",
+      "Gentle breathing"
+    ],
+    "trainerTips": [
+      "Feel the sun's warmth on your skin like a quiet hug.",
+      "Let the mind enjoy the early morning bird calls."
+    ]
+  },
+  "ex_singing_bowl_meditation": {
+    "id": "ex_singing_bowl_meditation",
+    "name": "Singing Bowl Meditation",
+    "sanskritName": "Nada Yoga Dhyana",
+    "category": "Meditation (Dhyana & Mindfulness)",
+    "description": "An auditive meditation utilizing brass sound waves to slow brainwave activity.",
+    "purpose": "Focus the mind using sound vibration and enter deep mental relaxation.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "10 minutes",
+    "detailedDescription": "Sound meditation (Nada Yoga) uses acoustic vibrations to calm the mind. Striking a brass Tibet singing bowl creates layered harmonic frequencies that slow brain waves from beta to alpha or theta states. This auditive anchor helps keep the mind engaged, making it a great meditation approach for beginners.",
+    "instructions": [
+      "Sit in a comfortable crossed-leg posture or lie down in Savasana.",
+      "Close the eyes and take three deep breaths to settle.",
+      "Listen closely as the singing bowl is struck or played.",
+      "Follow the sound as it arises, peaks, fades, and decays into silence.",
+      "Watch the silence between sounds. Repeat your focus with each strike.",
+      "Rest in the quiet space after the sound stops."
+    ],
+    "breathingPattern": {
+      "inhale": "Natural, soft nasal inhalation.",
+      "exhale": "Slow, quiet nasal exhalation.",
+      "holding": "No breath holds.",
+      "specialTechnique": "Align long exhalations with the fading decay of the sound."
+    },
+    "benefits": {
+      "physical": [
+        "Lowers blood pressure and heart rate.",
+        "Reduces stress-related muscle tightness.",
+        "Soothes the sympathetic nervous system."
+      ],
+      "mental": [
+        "Offers a clear auditory focus to quiet racing thoughts.",
+        "Relieves mental fatigue."
+      ],
+      "therapeutic": [
+        "Helps relieve insomnia.",
+        "Aids in relieving chronic anxiety and stress."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "None (passive meditation posture)"
+      ],
+      "secondary": [
+        "Postural stabilizers (if sitting)"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Trying to analyze the sound, rather than simply listening to it.",
+      "Tensing the shoulders while sitting.",
+      "Holding the breath."
+    ],
+    "precautions": [
+      "Ensure the volume page is comfortable.",
+      "Keep posture soft."
+    ],
+    "contraindications": "None. If you have severe tinnitus (ringing in ears), use soft visual meditation instead.",
+    "modifications": {
+      "easy": "Lie down in Savasana with support under knees.",
+      "props": "Use eye pillows to block light during the sound bath."
+    },
+    "advancedVariation": "Observe the sound vibrations at different parts of the physical body (Chakra focus).",
+    "bestTimeToPractice": "Afternoon / Evening / Before sleep",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "10 minutes",
+      "rest": "1 minute"
+    },
+    "preparation": [
+      "Humming Bee Breath"
+    ],
+    "trainerTips": [
+      "Let the sound wash over you like cool water.",
+      "Notice the silence that follows when the sound disappears."
+    ]
+  },
+  "ex_guided_group_meditation": {
+    "id": "ex_guided_group_meditation",
+    "name": "Guided Group Meditation",
+    "sanskritName": "Satsanga Dhyana",
+    "category": "Meditation (Dhyana & Mindfulness)",
+    "description": "Teacher-led visual and vocal instructions given to a structured group to facilitate visual mapping.",
+    "purpose": "Facilitate visual mapping, relax the nervous system, and build community connection.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "20 minutes",
+    "detailedDescription": "Guided Group Meditation helps practitioners relax using a teacher's spoken instructions. The guided visual scan helps focus the mind which naturally quietens internal dialogue. Sitting together in a group builds a supportive setting, which improves the overall meditation experience.",
+    "instructions": [
+      "Sit in a circle on cushions or chairs. Keep the spine straight.",
+      "Rest hands on knees in a comfortable gesture and close the eyes.",
+      "Listen as the guide leads a systemic body scan verification.",
+      "Visualize relaxing each part of the body, starting from the feet up to the head.",
+      "Let go of any thoughts or tasks, following the guide's vocal prompts.",
+      "Sit in quiet awareness at the end of the instructions."
+    ],
+    "breathingPattern": {
+      "inhale": "Natural, soft nasal inhalation.",
+      "exhale": "Slow, quiet, belly nasal exhalation.",
+      "holding": "No breath holds unless prompted by guide.",
+      "specialTechnique": "Breath observation matching guide's instructions."
+    },
+    "benefits": {
+      "physical": [
+        "Calms heart rate and lowers high cortisol.",
+        "Relieves deep chest and abdomen tightness.",
+        "Deepens lung volumes."
+      ],
+      "mental": [
+        "Makes meditation easy for beginners by sharing group focus.",
+        "Reduces stress, worry, and anxious thoughts."
+      ],
+      "therapeutic": [
+        "Supports therapy for stress-induced insomnia.",
+        "Soothes nervous strain."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Spinal stabilizers"
+      ],
+      "secondary": [
+        "Core stabilizers",
+        "Face muscles"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Worrying about doing it 'wrong' if your mind wanders.",
+      "Hunching the back, which can cause sleepiness.",
+      "Fidgeting frequently."
+    ],
+    "precautions": [
+      "Sit in a supportive chair if floor sitting is uncomfortable.",
+      "Stay comfortable."
+    ],
+    "contraindications": "None.",
+    "modifications": {
+      "easy": "Lie down in Savasana with bolster under knees.",
+      "props": "Use cushions, blankets, or wall supports."
+    },
+    "advancedVariation": "Keep visual focus on the third eye chakra (Ajna) during silent intervals.",
+    "bestTimeToPractice": "Beginning or ending a group yoga session / Evening",
+    "recommendedDuration": {
+      "hold": "N/A",
+      "repetitions": "20 minutes session",
+      "rest": "2 minutes of simple silence"
+    },
+    "preparation": [
+      "Subtle neck and shoulder warm-ups"
+    ],
+    "trainerTips": [
+      "If your mind wanders, note it, and gently refocus on the guide's voice.",
+      "Keep a warm, curious attitude."
+    ]
+  },
+  "ex_bolster_reclined_angle": {
+    "id": "ex_bolster_reclined_angle",
+    "name": "Supported Reclined Bound Angle",
+    "sanskritName": "Supta Baddha Konasana",
+    "category": "Therapy in Yoga (Yoga Chikitsa & Adaptive Restoration)",
+    "description": "Restorative therapy pose (Supta Baddha Konasana) using bolsters and blankets to open the chest and groin.",
+    "purpose": "Gently stretch inner thighs, open chest, and relax deep pelvic muscles.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "10 minutes",
+    "detailedDescription": "Supta Baddha Konasana is a restorative posture that uses bolsters and blankets to support the body, allowing muscles to relax without strain. Elevating the torso opens the chest and rib cage, improving breathing, while resting the knees open stretches the inner thigh muscles. This helps release emotional tension stored in the pelvis.",
+    "instructions": [
+      "Place a yoga bolster lengthwise on the mat behind you.",
+      "Sit in front of the bolster's short end. Bend knees, bringing foot soles together.",
+      "Slowly lie back lengthwise onto the bolster. Ensure the spine is supported.",
+      "Place folded blankets under your outer knees to prevent pulling in the groin.",
+      "Let your head rest on the bolster. Keep arms wide, palms facing up to open chest.",
+      "Close the eyes and breathe slowly for 5 to 10 minutes."
+    ],
+    "breathingPattern": {
+      "inhale": "Natural, soft nasal inhale, filling the belly.",
+      "exhale": "Slow, quiet nasal exhale, releasing pelvis weight.",
+      "holding": "No holding of breath. Let it flow comfortably.",
+      "specialTechnique": "Diaphragmatic restorative breathing."
+    },
+    "benefits": {
+      "physical": [
+        "Stretches the inner thigh muscles, groin, and pelvic floor.",
+        "Opens chest and shoulders, improving lung expansion.",
+        "Relieves abdominal organ pressure."
+      ],
+      "mental": [
+        "Triggers the parasympathetic rest-and-digest response.",
+        "Deeply calms chronic mental fatigue."
+      ],
+      "therapeutic": [
+        "Relieves menstrual cramps and pelvic congestion.",
+        "Soothes lower back tightness."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Adductors (inner thigh)",
+        "Iliopsoas"
+      ],
+      "secondary": [
+        "Pectoralis major",
+        "Intercostals",
+        "Rectus abdominis"
+      ],
+      "joints": [
+        "Hip sockets",
+        "Sacroiliac joint",
+        "Sternum ribs"
+      ]
+    },
+    "commonMistakes": [
+      "Letting knees hang unsupported, causing pulling in the inner thighs.",
+      "Having the head tilt backward without support (use a blanket under head).",
+      "Tensing the jaw or shoulders."
+    ],
+    "precautions": [
+      "Always support the knees to avoid groin strain.",
+      "Ensure the head is aligned at a comfortable height."
+    ],
+    "contraindications": "Avoid in cases of recent groin or knee surgery, or severe pelvic joint instability.",
+    "modifications": {
+      "easy": "Keep legs extended forward if bringing foot soles together is too tight.",
+      "props": "Use yoga blocks under the bolster to slope it, or cushions under knees."
+    },
+    "advancedVariation": "N/A (focus is on deep relaxation).",
+    "bestTimeToPractice": "Evening / Before bedtime / End of a therapeutic session",
+    "recommendedDuration": {
+      "hold": "5 to 10 minutes",
+      "repetitions": "1 round",
+      "rest": "1 minute transition"
+    },
+    "preparation": [
+      "Gentle hip stretches"
+    ],
+    "trainerTips": [
+      "Let gravity do the work; simply melt onto the bolster.",
+      "Keep the chest spacious and open."
+    ]
+  },
+  "ex_therapist_adjustment": {
+    "id": "ex_therapist_adjustment",
+    "name": "Therapist Adjustments",
+    "sanskritName": "Kaya Chikitsa",
+    "category": "Therapy in Yoga (Yoga Chikitsa & Adaptive Restoration)",
+    "description": "Controlled structural corrections assisted by a certified yoga therapist using straps/props.",
+    "purpose": "Improve joint alignment, support balance, and help manage scoliosis or spinal posture problems.",
+    "difficulty": "Intermediate",
+    "estimatedDuration": "8 minutes",
+    "detailedDescription": "Therapist Adjustments involve gentle corrections designed by a certified yoga therapist. Using straps, blocks, or direct manual guidance, the therapist adjusts the student's posture to maintain balanced alignment. This helps correct patterns of physical compensation, and manages scoliosis, muscle imbalances, or joint limits safely.",
+    "instructions": [
+      "Lie down or sit as guided by the yoga therapist.",
+      "Let the therapist place a yoga strap or block to stabilize your posture.",
+      "Stay calm and avoid tensing during setup.",
+      "Wait for the therapist's guidance before moving into the stretch.",
+      "Focus on the stretch, communicating any discomfort immediately.",
+      "Hold the stretch under guidance, then release slowly."
+    ],
+    "breathingPattern": {
+      "inhale": "Slow, deep inhalation to create length in the spine.",
+      "exhale": "Relaxed exhalation to allow a safe, steady stretch.",
+      "holding": "Soft, continuous breathing.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Corrects joint posture and checks asymmetrical movement.",
+        "Safely improves muscle flexibility.",
+        "Maintains stable joint alignment."
+      ],
+      "mental": [
+        "Releases fear of injury or movement limits.",
+        "Deepens physical awareness."
+      ],
+      "therapeutic": [
+        "Supports recovery from spinal scoliosis or injury.",
+        "Relieves chronic hip or shoulder restrictions."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Postural stabilizers",
+        "Deep spinal rotators"
+      ],
+      "secondary": [
+        "Obliques",
+        "Hamstrings",
+        "Pectorals"
+      ],
+      "joints": [
+        "Spinal column joints",
+        "Hip sockets",
+        "Shoulder rotators"
+      ]
+    },
+    "commonMistakes": [
+      "Holding the breath when the therapist guides the stretch.",
+      "Forcing the posture beyond a comfortable range of motion.",
+      "Moving quickly or changing posture suddenly."
+    ],
+    "precautions": [
+      "Only work with a certified therapist.",
+      "Inform the therapist about any past injuries."
+    ],
+    "contraindications": "Avoid in cases of acute spinal fractures, acute herniations, or unstable joint injuries.",
+    "modifications": {
+      "easy": "Use straps or blocks to perform matching stretches without assistance.",
+      "props": "Use bolsters, blocks, and straps."
+    },
+    "advancedVariation": "N/A (focused on recovery).",
+    "bestTimeToPractice": "Yoga therapy clinic hours / Warm and quiet settings",
+    "recommendedDuration": {
+      "hold": "1 to 2 minutes per posture",
+      "repetitions": "2 sets",
+      "rest": "30 seconds"
+    },
+    "preparation": [
+      "Mindful breathing"
+    ],
+    "trainerTips": [
+      "Always communicate with the therapist.",
+      "Work within a comfortable limit; never push into sharp pain."
+    ]
+  },
+  "ex_chair_yoga": {
+    "id": "ex_chair_yoga",
+    "name": "Chair Yoga",
+    "sanskritName": "Asandi Yogasana",
+    "category": "Therapy in Yoga (Yoga Chikitsa & Adaptive Restoration)",
+    "description": "Gentle seated or resting stretches on a steady chair to relieve pain for restricted mobility.",
+    "purpose": "Aids joint mobility for seniors or individuals with limited mobility.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Chair Yoga modifies classic postures so they can be performed sitting on or standing beside a stable chair. This approach makes yoga accessible to seniors, office workers, or people recovering from injury, allowing them to stretch their neck, shoulders, spine, and hips safely without needing to balance or fold on the floor.",
+    "instructions": [
+      "Sit upright in a stable, armless chair. Keep your feet flat on the floor.",
+      "Rest hands on knees with a straight spine.",
+      "Inhale, raise your arms, stretching the chest upward (Chair Sun Salutation).",
+      "Exhale and fold forward over your thighs, letting your arms relax downward.",
+      "Inhale, return to sitting, then twist gently to the right, holding the chair back.",
+      "Exhale, return to center, and repeat the twist on the left side."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale to raise arms, lift chest, and sit taller.",
+      "exhale": "Exhale as you fold forward or twist to the side.",
+      "holding": "Keep breathing in a slow, natural, nasal rhythm.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Keeps spine and limbs flexible.",
+        "Improves blood flow without stress.",
+        "Increases joint lubrication."
+      ],
+      "mental": [
+        "Boosts confidence for people with limited mobility.",
+        "Calms autonomic stress pathways."
+      ],
+      "therapeutic": [
+        "Helps manage arthritis pain.",
+        "Reduces neck and lower back stiffness due to desk work."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Spinal extensors (erector spinae)",
+        "Deltoids",
+        "Obliques"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Quadriceps femoris",
+        "Gluteals"
+      ],
+      "joints": [
+        "Shoulders",
+        "Hip joints",
+        "Vertebral spine joints"
+      ]
+    },
+    "commonMistakes": [
+      "Using a chair with wheels or on a slippery floor surface.",
+      "Leaning too far forward, displacing your balance.",
+      "Forcer twisting."
+    ],
+    "precautions": [
+      "Ensure the chair is steady on a non-slip yoga mat.",
+      "Keep movements slow."
+    ],
+    "contraindications": "None. Persons with acute disc herniations should avoid deep forward folds.",
+    "modifications": {
+      "easy": "Perform twists with a smaller range of motion.",
+      "props": "Use block props under the feet if they do not rest flat on the floor."
+    },
+    "advancedVariation": "Perform standing stretches using the chair backrest for balance.",
+    "bestTimeToPractice": "Anytime / Mid-day desk breaks / Senior wellness classes",
+    "recommendedDuration": {
+      "hold": "15 to 30 seconds",
+      "repetitions": "3 to 5 rounds",
+      "rest": "20 seconds"
+    },
+    "preparation": [
+      "Seated neck stretches"
+    ],
+    "trainerTips": [
+      "Make sure both feet are anchored flat.",
+      "Support a tall spine; do not slouch in the chair."
+    ]
+  },
+  "ex_supported_bridge": {
+    "id": "ex_supported_bridge",
+    "name": "Supported Bridge Pose",
+    "sanskritName": "Salamba Setu Bandhasana",
+    "category": "Therapy in Yoga (Yoga Chikitsa & Adaptive Restoration)",
+    "description": "A restorative bridge pose variation using blocks to relieve lumbar tightness.",
+    "purpose": "Relieve lower back pressure, open hips, and calm heart rate.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "6 minutes",
+    "detailedDescription": "Salamba Setu Bandhasana is a restorative variation of Bridge Pose. Sliding a yoga block under the sacrum supports the hips, allowing the lower back muscles to relax. This gentle backbend opens the chest and hip flexors while resting the cardiac system, making it great for releasing stress.",
+    "instructions": [
+      "Lie on your back with knees bent and feet flat on the floor, hip-width apart.",
+      "Keep arms at your sides, palms facing down.",
+      "Inhale, press down onto your feet, and lift your hips off the floor.",
+      "Slide a yoga block under your sacrum (the flat bone at the base of the spine). Choose a low or medium height.",
+      "Lower your pelvis onto the block, letting the block support your weight.",
+      "Relax your arms to the sides, keep your neck long, and close the eyes."
+    ],
+    "breathingPattern": {
+      "inhale": "Deep nasal inhale to expand chest and abdomen.",
+      "exhale": "Slow nasal exhale, relaxing your weight onto the block.",
+      "holding": "Keep breathing in a slow, natural, nasal rhythm.",
+      "specialTechnique": "Restorative diaphragmatic breathing."
+    },
+    "benefits": {
+      "physical": [
+        "Relieves compression in the lower spine.",
+        "Gently opens hip flexors and front chest.",
+        "Reduces chest tension."
+      ],
+      "mental": [
+        "Calms brain waves, reducing stress and anxiety.",
+        "Promotes a feeling of surrender and ease."
+      ],
+      "therapeutic": [
+        "Relieves mild lower back fatigue.",
+        "Helps calm high heart rate."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Lower back stabilizers (iliocostalis, longissimus)",
+        "Iliopsoas"
+      ],
+      "secondary": [
+        "Gluteals",
+        "Hamstrings",
+        "Pectorals"
+      ],
+      "joints": [
+        "Lumbosacral joint",
+        "Sacroiliac joint",
+        "Hip joints"
+      ]
+    },
+    "commonMistakes": [
+      "Placing the block under the curved lower back instead of the flat sacrum bones.",
+      "Turning the head sideways while holding the pose, which can strain the neck.",
+      "Letting the knees flare out to the sides."
+    ],
+    "precautions": [
+      "Keep the block under the sacrum.",
+      "Look straight up to protect the neck."
+    ],
+    "contraindications": "Avoid in cases of recent neck surgery, severe lower back herniation, or late pregnancy.",
+    "modifications": {
+      "easy": "Choose the lowest block height setting model.",
+      "props": "Use a folded blanket over the block for a softer support."
+    },
+    "advancedVariation": "Extend both legs straight forward along the mat to stretch the hip flexors deeper.",
+    "bestTimeToPractice": "Evening / End of active yoga session / Bedtime",
+    "recommendedDuration": {
+      "hold": "3 to 5 minutes",
+      "repetitions": "1 round",
+      "rest": "1 minute transition"
+    },
+    "preparation": [
+      "Thigh stretches",
+      "Cat-Cow movements"
+    ],
+    "trainerTips": [
+      "Keep the chin tucked slightly to lengthen the back of the neck.",
+      "Let go of muscle effort; let the block support your hips."
+    ]
+  },
+  "ex_sound_therapy_savasana": {
+    "id": "ex_sound_therapy_savasana",
+    "name": "Sound Therapy Savasana",
+    "sanskritName": "Nada Savasana",
+    "category": "Therapy in Yoga (Yoga Chikitsa & Adaptive Restoration)",
+    "description": "Restorative deep relaxation in Savasana accompanied by singing bowl sound healing.",
+    "purpose": "Aids relaxation, balances brainwaves, and encourages cell recovery.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "10 minutes",
+    "detailedDescription": "Nada Savasana combines deep physical relaxation in Corpse Pose (Savasana) with the soothing sound of singing bowls. Striking the bowls near the client's body fills the room with harmonic vibrations, which calms the nervous system and creates a peaceful space for healing and stress relief.",
+    "instructions": [
+      "Lie flat on your back on a comfortable yoga mat.",
+      "Spread your feet slightly apart, letting the toes fall open.",
+      "Place your arms by your sides, slightly away from the body, palms up.",
+      "Close the eyes and let the body relax onto the floor.",
+      "Listen closely as the therapist plays singing bowls near your head.",
+      "Feel the sound vibrations wash over your body. Stay still and quiet."
+    ],
+    "breathingPattern": {
+      "inhale": "Natural, passive nasal inhale.",
+      "exhale": "Relaxed nasal exhale, letting the body feel heavy.",
+      "holding": "No breath holds. Let the breath settle.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Lowers heart rate and relaxes muscular tension.",
+        "Calms sympathetic nervous stress.",
+        "Encourages parasympathetic recovery."
+      ],
+      "mental": [
+        "Aids deep mental relaxation of the mind.",
+        "Reduces stress, worry, and busy thoughts."
+      ],
+      "therapeutic": [
+        "Helps relieve insomnia.",
+        "Soothes chronic fatigue and stress-related fatigue."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "None (passive relaxation)"
+      ],
+      "secondary": [
+        "Full body muscles"
+      ],
+      "joints": [
+        "N/A"
+      ]
+    },
+    "commonMistakes": [
+      "Fidgeting, which disturbs your relaxation.",
+      "Trying to watch the bowls.",
+      "Holding residual muscle tightness in the shoulders."
+    ],
+    "precautions": [
+      "Keep warm (use a blanket if needed).",
+      "Keep body still."
+    ],
+    "contraindications": "None. If you have severe noise sensitivity, play the sounds from a distance.",
+    "modifications": {
+      "easy": "Place a bolster under the knees for lower back comfort.",
+      "props": "Use eye pillows, blankets, and bolsters."
+    },
+    "advancedVariation": "N/A (focus is on deep relaxation).",
+    "bestTimeToPractice": "End of workout sessions / Prior to sleep",
+    "recommendedDuration": {
+      "hold": "8 to 15 minutes",
+      "repetitions": "1 round",
+      "rest": "2 minutes transition"
+    },
+    "preparation": [
+      "Supported Bridge Pose",
+      "Alternate Nostril Breathing"
+    ],
+    "trainerTips": [
+      "Let the body settle like landing on a soft cloud.",
+      "Simply relax and listen to the sound."
+    ]
+  },
+  "ex_peacock_balance": {
+    "id": "ex_peacock_balance",
+    "name": "Advanced Balance Hold (Peacock/Handstand)",
+    "sanskritName": "Mayurasana / Adho Mukha Vrksasana",
+    "category": "Sports Yoga (Competitive Yogasana)",
+    "description": "Peacock Pose (Mayurasana) or Peacock feathered arm balances executed on stage.",
+    "purpose": "Develop arm and wrist strength, improve core stability, and enhance balance.",
+    "difficulty": "Advanced",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Competitive Yogasana requires advanced postures that show strength, poise, and control. In Peacock Pose (Mayurasana), the body is balanced parallel to the floor on the elbows, which stimulates the digestive system, matches core focus, and builds wrist strength. Hands-on balance holds showcase the athlete's body control.",
+    "instructions": [
+      "Kneel on the floor with feet together and knees apart.",
+      "Place your palms flat on the mat with fingers pointing backward towards the feet.",
+      "Bring your elbows and forearms together, pressing them into the stomach near the navel.",
+      "Lean forward, resting the weight of your torso on the elbows.",
+      "Extend your legs straight back, one after the other, keeping knees firm.",
+      "Inhale, shift your weight forward, and lift the legs off the floor, keeping the body parallel to the ground.",
+      "Hold for 10 to 30 seconds, then slowly lower legs and return to resting kneeling position."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale as you prepare and extend the spine.",
+      "exhale": "Exhale as you lift the legs, keeping the core muscles contracted.",
+      "holding": "Take brief chest breaths while balancing, or hold the breath (Kumbhaka) for brief balance controls.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Strengthens wrists, forearms, shoulders, and core muscles.",
+        "Improves digestive health through direct elbow pressure.",
+        "Builds whole body coordination."
+      ],
+      "mental": [
+        "Develops balance, concentration, and mental resilience.",
+        "Improves athletic posture."
+      ],
+      "therapeutic": [
+        "Tones liver, spleen, and digestive organs.",
+        "Aids metabolism."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Core (rectus abdominis, obliques)",
+        "Forearm flexors",
+        "Deltoids"
+      ],
+      "secondary": [
+        "Gluteals",
+        "Quadriceps femoris",
+        "Erector spinae"
+      ],
+      "joints": [
+        "Wrist joints",
+        "Elbow joints",
+        "Shoulder joint complexes"
+      ]
+    },
+    "commonMistakes": [
+      "Letting the elbows slide outward away from the navel.",
+      "Hunching the back instead of maintaining a straight line posture.",
+      "Holding breath with high strain."
+    ],
+    "precautions": [
+      "Warm up wrists and shoulders thoroughly.",
+      "Perform with a cushion in front of the head to prevent bumps."
+    ],
+    "contraindications": "Avoid in cases of wrist injuries, high blood pressure, heart disease, hernia, peptic ulcers, or pregnancy.",
+    "modifications": {
+      "easy": "Keep toes on the floor while learning elbow and stomach balance.",
+      "props": "Use blocks under hands to create more space."
+    },
+    "advancedVariation": "Lotus Peacock Pose (Padma Mayurasana), keeping legs folded in Lotus while balancing.",
+    "bestTimeToPractice": "Morning / Empty stomach / Professional athletic practice hours",
+    "recommendedDuration": {
+      "hold": "10 to 30 seconds",
+      "repetitions": "2 to 3 sets",
+      "rest": "1 minute"
+    },
+    "preparation": [
+      "Wrist activation",
+      "Plank Pose"
+    ],
+    "trainerTips": [
+      "Keep elbows close together and push the weight forward.",
+      "Keep the legs straight, squeezing the glutes and thighs."
+    ]
+  },
+  "ex_artistic_pair_yogasana": {
+    "id": "ex_artistic_pair_yogasana",
+    "name": "Artistic Pair Yogasana",
+    "sanskritName": "Yugma Yogasana",
+    "category": "Sports Yoga (Competitive Yogasana)",
+    "description": "Athletic choreographic sequence demonstrating posture synchronization between two partners.",
+    "purpose": "Aids partner balance, improves physical coordination, and builds team timing.",
+    "difficulty": "Advanced",
+    "estimatedDuration": "8 minutes",
+    "detailedDescription": "Artistic Pair Yogasana is a competitive yoga category where two athletes perform synchronized yoga poses. It shows trust, balance, symmetry, and smooth transitions, turning physical poses into a visual art performance.",
+    "instructions": [
+      "Stand with your partner on a secure, non-slip yoga mat.",
+      "Establish eye contact and coordinate your breathing rhythm.",
+      "Move together to execute the first synchronized posture, like Back-to-Back Tree Pose.",
+      "Adjust foot and hand placement to support each other's weight.",
+      "Hold the posture showing alignment and symmetry.",
+      "Switch to the next posture smoothly, maintaining safety."
+    ],
+    "breathingPattern": {
+      "inhale": "Synchronized inhalation as you reach or expand the posture.",
+      "exhale": "Synchronized exhalation as you sink or settle into partner balances.",
+      "holding": "Slow, quiet nasal breathing.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Builds core balance and joint stability.",
+        "Improves physical coordination and timing.",
+        "Increases dynamic flexibility."
+      ],
+      "mental": [
+        "Develops trust, support, and empathy between partners.",
+        "Builds confidence."
+      ],
+      "therapeutic": [
+        "N/A (athletic performance pose)."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Core stabilizers",
+        "Thigh muscles",
+        "Gluteals"
+      ],
+      "secondary": [
+        "Deltoids",
+        "Gastrocnemius",
+        "Back muscles"
+      ],
+      "joints": [
+        "Hip joints",
+        "Shoulder joint complexes",
+        "Ankles"
+      ]
+    },
+    "commonMistakes": [
+      "Moving at different times, throwing off the partner's balance.",
+      "Rushing poses without establishing control.",
+      "Failing to communicate."
+    ],
+    "precautions": [
+      "Work with partners of matching size and skill.",
+      "Perform with spotters or supervisors nearby."
+    ],
+    "contraindications": "Avoid if you have acute joint injuries, unstable fractures, or heart conditions.",
+    "modifications": {
+      "easy": "Perform simple back-to-back seated twists.",
+      "props": "Use straps or yoga blocks to support the postures."
+    },
+    "advancedVariation": "Perform advanced dynamic transitions like partner handstands.",
+    "bestTimeToPractice": "Daytime / Professional training sessions",
+    "recommendedDuration": {
+      "hold": "15 to 30 seconds per pose",
+      "repetitions": "1 choreographic routine",
+      "rest": "1 minute"
+    },
+    "preparation": [
+      "Individual warm-up",
+      "Core balances"
+    ],
+    "trainerTips": [
+      "Communicate clearly and support your partner.",
+      "Keep moves small and controlled."
+    ]
+  },
+  "ex_rajakapotasana_flexibility": {
+    "id": "ex_rajakapotasana_flexibility",
+    "name": "King Pigeon Pose (Rajakapotasana)",
+    "sanskritName": "Rajakapotasana",
+    "category": "Sports Yoga (Competitive Yogasana)",
+    "description": "Extreme advanced backbend (King Pigeon Pose) with head meeting the sole of the foot.",
+    "purpose": "Deep chest opening, stretch hip flexors, and improve spine flexibility.",
+    "difficulty": "Advanced",
+    "estimatedDuration": "5 minutes",
+    "detailedDescription": "Rajakapotasana (King Pigeon Pose) is a deep backbend that requires extensive flexibility in the spine, hips, shoulders, and thighs. In competitive sports yoga, this pose represents total control of back arching and balance, stretching the deep hip joints (psoas) and chest muscles.",
+    "instructions": [
+      "Start on all fours. Slide your right knee forward towards your right wrist.",
+      "Lower your hips to the floor, extending your left leg straight back behind you.",
+      "Inhale, lift your chest and lengthen the spine.",
+      "Bend your left knee, raising the left foot up towards your head.",
+      "Reach back with your left arm (and right arm if balanced) to hold the left foot.",
+      "Rotate the elbows upward towards the ceiling, arching the back.",
+      "Gently lower the head back until it meets the sole of the foot. Hold for 3 breaths, then release."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale to raise chest and align the spine.",
+      "exhale": "Exhale as you arch back and pull foot to meet the head.",
+      "holding": "Keep breathing in a slow, natural, chest-centered pattern.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Extensively stretches the hip flexors, groin, and thighs.",
+        "Opens chest, shoulders, and spine.",
+        "Improves posture arch coordination."
+      ],
+      "mental": [
+        "Builds focus, courage, and determination.",
+        "Calms emotional tension."
+      ],
+      "therapeutic": [
+        "Stretches tight shoulders and hip joints."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Iliopsoas",
+        "Rectus femoris",
+        "Erector spinae"
+      ],
+      "secondary": [
+        "Pectoralis major",
+        "Deltoids",
+        "Gluteus medius"
+      ],
+      "joints": [
+        "Entire spinal column",
+        "Hip joints",
+        "Shoulders"
+      ]
+    },
+    "commonMistakes": [
+      "Sinking to one side of the hip instead of keeping hips square.",
+      "Forcing the back to bend without warming up.",
+      "Holding breath with strain."
+    ],
+    "precautions": [
+      "Warm up thoroughly before practicing.",
+      "Keep hips square to protect the knees."
+    ],
+    "contraindications": "Avoid in cases of knee injury, ankle injury, severe hernia, acute lower back herniation, or neck injury.",
+    "modifications": {
+      "easy": "Practice Half Pigeon Pose (Eka Pada Rajakapotasana) without bending the back leg.",
+      "props": "Use a strap looped around the back foot to hold it if you cannot reach."
+    },
+    "advancedVariation": "Complete the full leg bind and hold the pose for 1 minute.",
+    "bestTimeToPractice": "After a thorough warm-up sequence",
+    "recommendedDuration": {
+      "hold": "15 to 30 seconds per side",
+      "repetitions": "2 sets on each side",
+      "rest": "30 seconds"
+    },
+    "preparation": [
+      "Cobra Pose",
+      "Camel Pose",
+      "Thigh stretch"
+    ],
+    "trainerTips": [
+      "Keep your hips straight and level.",
+      "Warm up the shoulders before grabbing the foot."
+    ]
+  },
+  "ex_rhythmic_yogasana": {
+    "id": "ex_rhythmic_yogasana",
+    "name": "Rhythmic Yogasana Performance",
+    "sanskritName": "Krama Yogasana",
+    "category": "Sports Yoga (Competitive Yogasana)",
+    "description": "Choreographed yogic transition drills executed to musical timing checks on stage.",
+    "purpose": "Improve heart health, transition balance, dynamic flexibility, and physical poise.",
+    "difficulty": "Advanced",
+    "estimatedDuration": "6 minutes",
+    "detailedDescription": "Rhythmic Yogasana is a competitive yoga event that combines physical poses with dance-like grace. Athletes move from one advanced posture to another in time with background music, showing body control, flexibility, and physical endurance.",
+    "instructions": [
+      "Stand on the performance mat, matching the music tempo.",
+      "Move smoothly into your first pose, showing steady poise.",
+      "Transition to the next pose without stopping the movement.",
+      "Synchronize your breathing with each transition.",
+      "Hold the main poses for 3 seconds to show control.",
+      "Complete the routine with a respectful final gesture."
+    ],
+    "breathingPattern": {
+      "inhale": "Inhale during upward and expanding transitions.",
+      "exhale": "Exhale during downward and compacting movements.",
+      "holding": "Quiet, steady nasal breathing during static holds.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Improves dynamic balance and body coordination.",
+        "Strengthens heart health and cardiovascular stamina.",
+        "Increases core muscle endurance."
+      ],
+      "mental": [
+        "Improves timing, memory, and spatial awareness.",
+        "Cultivates physical poise."
+      ],
+      "therapeutic": [
+        "N/A (athletic competition pose)."
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Core muscle groups",
+        "Gluteals",
+        "Quadriceps"
+      ],
+      "secondary": [
+        "Hamstrings",
+        "Deltoids",
+        "Calf muscles"
+      ],
+      "joints": [
+        "Full body joints (hips, shoulders, knees, spine)"
+      ]
+    },
+    "commonMistakes": [
+      "Moving too fast, failing to hold poses for the required duration.",
+      "Unsteady balance during transitions.",
+      "Breathing unevenly."
+    ],
+    "precautions": [
+      "Ensure the routine fits your physical capacity.",
+      "Ensure a dry mat surface."
+    ],
+    "contraindications": "Avoid if you have acute joint injury, heart conditions, or are suffering from severe physical fatigue.",
+    "modifications": {
+      "easy": "Choose simple warm-up sequences without advanced postures.",
+      "props": "Use non-slip mats."
+    },
+    "advancedVariation": "Include arm balances and handstands into the transitions.",
+    "bestTimeToPractice": "Daytime / Training sessions / Practice hours",
+    "recommendedDuration": {
+      "hold": "3 seconds per posture",
+      "repetitions": "1 sequence of 3 minutes",
+      "rest": "1 minute"
+    },
+    "preparation": [
+      "General warm-up",
+      "Shoulder rotations",
+      "Alternate Nostril Breathing"
+    ],
+    "trainerTips": [
+      "Focus on smooth transitions between poses.",
+      "Keep your breathing steady and rhythmic."
+    ]
+  },
+  "ex_championship_podium": {
+    "id": "ex_championship_podium",
+    "name": "Championship Podium Stance",
+    "sanskritName": "Kridotsava Sthiti",
+    "category": "Sports Yoga (Competitive Yogasana)",
+    "description": "Stage winner stance for athletic yogasana competitions.",
+    "purpose": "Improve balance, build confidence, and appreciate athletic success.",
+    "difficulty": "Beginner",
+    "estimatedDuration": "2 minutes",
+    "detailedDescription": "The Championship Podium Stance represents the recognition of competitive success. Competitors stand on the podium, showing physical poise and alignment. It builds confidence and marks the completion of competitive physical yoga training.",
+    "instructions": [
+      "Step onto the designated podium height with a straight spine.",
+      "Stand tall in Tadasana with feet parallel and hands in prayer or relaxed at your sides.",
+      "Gaze forward, keeping shoulders relaxed and chest open.",
+      "Maintain a slow, steady nasal breathing rhythm.",
+      "Acknowledge the success of fellow competitors and show gratitude.",
+      "Step down carefully and safely."
+    ],
+    "breathingPattern": {
+      "inhale": "Slow nasal inhalation to expand the chest.",
+      "exhale": "Slow nasal exhalation to relax the shoulders.",
+      "holding": "No breath holding.",
+      "specialTechnique": "N/A"
+    },
+    "benefits": {
+      "physical": [
+        "Encourages tall, upright standing posture.",
+        "Improves chest expansiveness.",
+        "Maintains ankle stability."
+      ],
+      "mental": [
+        "Increases confidence, positivity, and gratitude.",
+        "Promotes a sense of achievement."
+      ],
+      "therapeutic": [
+        "N/A"
+      ]
+    },
+    "muscles": {
+      "primary": [
+        "Spinal stabilizers",
+        "Gastroc and soleus calves"
+      ],
+      "secondary": [
+        "Quadriceps",
+        "Core abdominal muscles"
+      ],
+      "joints": [
+        "Ankles",
+        "Knee joints",
+        "Hip joints"
+      ]
+    },
+    "commonMistakes": [
+      "Slouching or rounded shoulders.",
+      "Losing balance or shifting feet quickly.",
+      "Tensing the jaw or face."
+    ],
+    "precautions": [
+      "Stand carefully on the execution platform steps."
+    ],
+    "contraindications": "None.",
+    "modifications": {
+      "easy": "Stand tall flat on the floor level.",
+      "props": "Use wall support if needed."
+    },
+    "advancedVariation": "N/A",
+    "bestTimeToPractice": "Ceremonal reviews / Competition events",
+    "recommendedDuration": {
+      "hold": "30 to 60 seconds",
+      "repetitions": "1 round",
+      "rest": "15 seconds"
+    },
+    "preparation": [
+      "Seated forward bend"
+    ],
+    "trainerTips": [
+      "Stand tall with confidence and direct chest breathing.",
+      "Smile."
+    ]
+  }
+}
