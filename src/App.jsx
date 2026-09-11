@@ -46,9 +46,32 @@ const OnboardingRoute = ({ children }) => {
   return children;
 };
 
+export const scrollToTop = () => {
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  } catch (e) {
+    window.scrollTo(0, 0);
+  }
+  if (document.documentElement) document.documentElement.scrollTop = 0;
+  if (document.body) document.body.scrollTop = 0;
+
+  const containers = document.querySelectorAll(
+    ".app-main-content, .dashboard-main-container, .dashboard-root-layout, .standard-root-layout, main, section, body, html"
+  );
+  containers.forEach(el => {
+    if (el && el.scrollTop > 0) {
+      el.scrollTop = 0;
+    }
+  });
+};
+
 const AppContent = () => {
   const location = useLocation();
   const isDashboard = location.pathname.startsWith("/dashboard");
+
+  React.useLayoutEffect(() => {
+    scrollToTop();
+  }, [location.pathname, location.search]);
 
   React.useEffect(() => {
     document.title = "Smile";

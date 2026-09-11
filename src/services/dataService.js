@@ -42,7 +42,36 @@ const initLocalDb = () => {
         fullName: "Alex Rivera",
         phone: "+1 555-0199",
         role: "student",
+        chapter: "Nedumangad",
         registrationCompleted: true
+      },
+      "student_test_five": {
+        uid: "student_test_five",
+        email: "test5@gmail.com",
+        fullName: "Test Five",
+        phone: "+91 9876543210",
+        role: "student",
+        chapter: "Nedumangad",
+        registrationCompleted: true,
+        profile: {
+          dob: "1997-04-15",
+          age: 29,
+          gender: "Male",
+          height: 172,
+          weight: 68,
+          bmi: 23.0,
+          bmiCategory: "Normal Weight",
+          bloodGroup: "O+",
+          occupation: "Student",
+          chapter: "Nedumangad"
+        },
+        assessment: {
+          conditions: { diabetes: false, bpHigh: false, stress: true },
+          medications: "None",
+          injuries: "None",
+          allergies: "None",
+          goals: "Improve posture and stamina"
+        }
       }
     };
     localStorage.setItem("mg_users", JSON.stringify(defaultUsers));
@@ -78,6 +107,44 @@ const initLocalDb = () => {
       allergies: "None",
       goals: "Prefers low-impact cardio, core stability, and relieving back pain"
     }));
+  } else {
+    // Ensure Test Five is present in existing mg_users cache if missing
+    try {
+      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
+      const hasTestFive = Object.values(users).some(u => (u.email || "").toLowerCase() === "test5@gmail.com");
+      if (!hasTestFive) {
+        users["student_test_five"] = {
+          uid: "student_test_five",
+          email: "test5@gmail.com",
+          fullName: "Test Five",
+          phone: "+91 9876543210",
+          role: "student",
+          chapter: "Nedumangad",
+          registrationCompleted: true,
+          profile: {
+            dob: "1997-04-15",
+            age: 29,
+            gender: "Male",
+            height: 172,
+            weight: 68,
+            bmi: 23.0,
+            bmiCategory: "Normal Weight",
+            bloodGroup: "O+",
+            occupation: "Student",
+            chapter: "Nedumangad"
+          },
+          assessment: {
+            conditions: { diabetes: false, bpHigh: false, stress: true },
+            medications: "None",
+            injuries: "None",
+            allergies: "None",
+            goals: "Improve posture and stamina"
+          }
+        };
+        localStorage.setItem("mg_users", JSON.stringify(users));
+      }
+    } catch (e) {}
+  }
 
     // Seed sample initial workout for Alex Rivera
     const sampleWorkouts = [
@@ -131,7 +198,6 @@ const initLocalDb = () => {
       lastWorkoutDate: new Date().toISOString().split('T')[0]
     };
     localStorage.setItem("mg_streak_student_test_alex_rivera", JSON.stringify(streaks));
-  }
 
   const storedExs = localStorage.getItem("mg_exercises");
   if (!storedExs || JSON.parse(storedExs).length < 30) {
@@ -139,8 +205,29 @@ const initLocalDb = () => {
   }
 };
 
-// Execute local DB configuration check
-initLocalDb();
+// Execute local DB configuration check only when running offline without Firebase
+if (!isFirebaseConfigured) {
+  initLocalDb();
+} else {
+  // Purge any stale mock seed keys from local storage so UI never shows mock students
+  try {
+    localStorage.removeItem("mg_users");
+    localStorage.removeItem("mg_auth_passwords");
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && (key.includes("student_test") || key.includes("alex_rivera"))) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch (e) {}
+
+  const storedExs = localStorage.getItem("mg_exercises");
+  if (!storedExs || JSON.parse(storedExs).length < 30) {
+    try {
+      localStorage.setItem("mg_exercises", JSON.stringify(DEFAULT_EXERCISES));
+    } catch (e) {}
+  }
+}
 
 import { authService } from "./authService";
 import { studentService } from "./studentService";
@@ -202,20 +289,76 @@ export const dataService = {
 
   // Workout Systems
   async getStudentWorkouts(studentId) {
+    let remoteWorkouts = [];
     if (isFirebaseConfigured) {
-      const q = query(collection(db, "workouts"), where("studentId", "==", studentId));
-      const querySnapshot = await getDocs(q);
-      return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      return workouts.filter(w => w.studentId === studentId);
+      try {
+        const q = query(collection(db, "workouts"), where("studentId", "==", studentId));
+        const querySnapshot = await getDocs(q);
+        remoteWorkouts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      } catch (err) {
+        console.warn("Firestore getDocs /workouts warning:", err);
+      }
     }
+
+    const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]").filter(w => w.studentId === studentId);
+    
+    // Self-healing merge of remote and local workouts (Remote Firestore documents take precedence)
+    const mergedMap = new Map();
+    
+    // 1. Load local workouts first
+    localWorkouts.forEach(w => {
+      if (!w) return;
+      const key = w.id || `${w.studentId}_${w.name}_${w.dateAssigned || w.createdAt}`;
+      mergedMap.set(key, w);
+    });
+
+    // 2. Overlay remote Firestore workouts (source of truth)
+    remoteWorkouts.forEach(rw => {
+      if (!rw) return;
+      const matchKey = `${rw.studentId}_${rw.name}_${rw.dateAssigned || rw.createdAt}`;
+      let targetKey = rw.id;
+
+      // Deduplicate if a local record has the same name and dateAssigned
+      if (!mergedMap.has(rw.id)) {
+        for (const [k, v] of mergedMap.entries()) {
+          const vMatchKey = `${v.studentId}_${v.name}_${v.dateAssigned || v.createdAt}`;
+          if (k === rw.id || vMatchKey === matchKey) {
+            targetKey = k;
+            break;
+          }
+        }
+      }
+
+      const existing = mergedMap.get(targetKey) || {};
+      const merged = { ...existing, ...rw, id: rw.id };
+      if (targetKey !== rw.id) {
+        mergedMap.delete(targetKey);
+      }
+      mergedMap.set(rw.id, merged);
+    });
+
+    const result = Array.from(mergedMap.values());
+    
+    // Sync back merged results to localStorage cache so offline cache stays updated
+    try {
+      const allLocal = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+      const otherWorkouts = allLocal.filter(w => w.studentId !== studentId);
+      localStorage.setItem("mg_workouts", JSON.stringify([...otherWorkouts, ...result]));
+      localStorage.setItem(`mg_workouts_${studentId}`, JSON.stringify(result));
+    } catch (e) {}
+
+    return result;
   },
 
-  async assignWorkout(studentId, workoutName, description, exercisesList, metadata = {}) {
+  async assignWorkout(studentId, workoutName, description, exercisesList, metadata = {}, trainerId = null) {
     const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     const newWorkout = {
       studentId,
+      trainerId: trainerId || metadata.trainerId || null,
+      createdBy: trainerId || metadata.trainerId || null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
       name: workoutName,
       description,
       dateAssigned: metadata.assignmentDate || todayStr,
@@ -250,17 +393,22 @@ export const dataService = {
       }))
     };
 
+    let docId = "w_" + Date.now();
     if (isFirebaseConfigured) {
-      const docRef = await addDoc(collection(db, "workouts"), newWorkout);
-      return { id: docRef.id, ...newWorkout };
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const id = "w_" + Date.now();
-      const finalWorkout = { id, ...newWorkout };
-      workouts.push(finalWorkout);
-      localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-      return finalWorkout;
+      try {
+        const docRef = await addDoc(collection(db, "workouts"), newWorkout);
+        docId = docRef.id;
+      } catch (err) {
+        console.warn("Firestore addDoc /workouts warning, using local dual write:", err);
+      }
     }
+
+    const finalWorkout = { id: docId, ...newWorkout };
+    const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    workouts.push(finalWorkout);
+    localStorage.setItem("mg_workouts", JSON.stringify(workouts));
+
+    return finalWorkout;
   },
 
   async updateWorkoutAssign(workoutId, exercisesList) {
@@ -276,101 +424,84 @@ export const dataService = {
     }
   },
 
-  async logWorkoutCompletion(workoutId, itemLogs, overallFeedback = null) {
-    // itemLogs is array of { exerciseId, completedReps, completedSets, completedDuration, difficulty, energyLevel, painLevel, comments }
-    if (isFirebaseConfigured) {
-      const docRef = doc(db, "workouts", workoutId);
-      const snap = await getDoc(docRef);
-      if (snap.exists()) {
-        const workout = snap.data();
-        
-        let completedCount = 0;
-        const updatedItems = workout.items.map(item => {
-          const log = itemLogs.find(l => l.exerciseId === item.exerciseId);
-          if (log) {
-            const isCompleted = log.completedSets >= (item.sets || 1) || log.completedDuration >= (item.duration || 1) || log.completedRounds >= (item.rounds || 1);
-            if (isCompleted) completedCount++;
-            return { ...item, ...log };
-          }
-          return item;
-        });
+  async logWorkoutCompletion(workoutId, itemLogs = [], overallFeedback = null) {
+    let workout = null;
+    let updates = {};
 
-        const percent = Math.min(100, Math.round((completedCount / workout.items.length) * 100));
-        
-        const updates = {
-          items: updatedItems,
-          completed: percent >= 80, // count as active completion if overall percent is high
-          completionPercentage: percent,
-          completedAt: new Date().toISOString()
-        };
-
-        if (overallFeedback) {
-          updates.feedback = overallFeedback;
-          if (overallFeedback.completed !== undefined) {
-            updates.completed = overallFeedback.completed;
-          }
-          if (overallFeedback.completionPercentage !== undefined) {
-            updates.completionPercentage = overallFeedback.completionPercentage;
-          }
+    if (isFirebaseConfigured && workoutId) {
+      try {
+        const docRef = doc(db, "workouts", workoutId);
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          workout = snap.data();
         }
-        await updateDoc(docRef, updates);
-
-        // Update streak details on active completion
-        if (updates.completed) {
-          await this.incrementStreak(workout.studentId);
-          // Log to progress logs history
-          const activeMins = updatedItems.reduce((acc, curr) => acc + (parseInt(curr.completedDuration) || 0), 0);
-          await this.logFitnessActivity(workout.studentId, activeMins, 1);
-        }
-        return { success: true };
+      } catch (e) {
+        console.warn("Firestore getDoc workout error:", e);
       }
-      throw new Error("Workout not found");
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const index = workouts.findIndex(w => w.id === workoutId);
-      if (index > -1) {
-        const workout = workouts[index];
-        let completedCount = 0;
-
-        const updatedItems = workout.items.map(item => {
-          const log = itemLogs.find(l => l.exerciseId === item.exerciseId);
-          if (log) {
-            // Check completed repetitions or sets compared to plan targets
-            const targetSets = item.sets || 1;
-            const progressRatio = log.completedSets / targetSets;
-            if (progressRatio >= 0.8 || log.completedRounds >= (item.rounds || 1) || log.completedDuration >= (item.duration || 1)) completedCount++; // mark completed if sets meet 80%
-            return { ...item, ...log };
-          }
-          return item;
-        });
-
-        const percent = Math.min(100, Math.round((completedCount / workout.items.length) * 100));
-        workout.items = updatedItems;
-        workout.completed = percent >= 80;
-        workout.completionPercentage = percent;
-        workout.completedAt = new Date().toISOString();
-
-        if (overallFeedback) {
-          workout.feedback = overallFeedback;
-          if (overallFeedback.completed !== undefined) {
-            workout.completed = overallFeedback.completed;
-          }
-          if (overallFeedback.completionPercentage !== undefined) {
-            workout.completionPercentage = overallFeedback.completionPercentage;
-          }
-        }
-        
-        localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-
-        if (workout.completed) {
-          this.incrementStreak(workout.studentId);
-          const activeMins = updatedItems.reduce((acc, curr) => acc + (parseInt(curr.completedDuration) || 0), 0);
-          this.logFitnessActivity(workout.studentId, activeMins, 1);
-        }
-        return { success: true, workout };
-      }
-      throw new Error("Workout not found");
     }
+
+    if (!workout) {
+      const localW = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+      workout = localW.find(w => w.id === workoutId);
+    }
+
+    const items = workout?.items || [];
+    let completedCount = 0;
+    const updatedItems = items.map(item => {
+      const log = itemLogs.find(l => (l.exerciseId || l.id) === (item.exerciseId || item.id));
+      if (log) {
+        completedCount++;
+        return { ...item, ...log };
+      }
+      return item;
+    });
+
+    const percent = items.length > 0 ? Math.min(100, Math.round((completedCount / items.length) * 100)) : 100;
+
+    updates = {
+      items: updatedItems,
+      completed: true,
+      status: "completed",
+      skipped: false,
+      completionPercentage: percent > 0 ? percent : 100,
+      completedAt: new Date().toISOString()
+    };
+
+    if (overallFeedback) {
+      updates.feedback = overallFeedback;
+    }
+
+    if (isFirebaseConfigured && workoutId) {
+      try {
+        const docRef = doc(db, "workouts", workoutId);
+        await setDoc(docRef, updates, { merge: true });
+      } catch (err) {
+        console.warn("Firestore logWorkoutCompletion setDoc warning:", err);
+      }
+    }
+
+    // Always dual-write to local storage cache
+    const localW = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    const idx = localW.findIndex(w => w.id === workoutId);
+    if (idx !== -1) {
+      localW[idx] = { ...localW[idx], ...updates };
+      localStorage.setItem("mg_workouts", JSON.stringify(localW));
+    }
+    const studentId = workout?.studentId;
+    if (studentId) {
+      const sKey = `mg_workouts_${studentId}`;
+      const sList = JSON.parse(localStorage.getItem(sKey) || "[]");
+      const sIdx = sList.findIndex(w => w.id === workoutId);
+      if (sIdx !== -1) {
+        sList[sIdx] = { ...sList[sIdx], ...updates };
+        localStorage.setItem(sKey, JSON.stringify(sList));
+      }
+      await this.incrementStreak(studentId).catch(() => {});
+      const activeMins = updatedItems.reduce((acc, curr) => acc + (parseInt(curr.completedDuration || curr.duration) || 0), 0);
+      await this.logFitnessActivity(studentId, activeMins, 1).catch(() => {});
+    }
+
+    return { success: true, workout: { ...workout, ...updates } };
   },
 
   // Streaks Management
@@ -562,14 +693,19 @@ export const dataService = {
   },
 
   // Batch assign multiple workouts in one action
-  async assignMultipleWorkouts(studentId, workoutsStaged) {
+  async assignMultipleWorkouts(studentId, workoutsStaged, trainerId = null) {
     const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     
     // Prepare all workout objects
     const workoutsToSave = workoutsStaged.map(w => {
       const metadata = w.metadata || {};
       return {
         studentId,
+        trainerId: trainerId || metadata.trainerId || null,
+        createdBy: trainerId || metadata.trainerId || null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
         name: w.name,
         description: w.description || "",
         dateAssigned: metadata.assignmentDate || todayStr,
@@ -605,33 +741,38 @@ export const dataService = {
       };
     });
 
+    const savedWorkouts = [];
+    const now = Date.now();
+
     if (isFirebaseConfigured) {
-      const batch = writeBatch(db);
-      const savedWorkouts = [];
-
-      for (const w of workoutsToSave) {
-        const docRef = doc(collection(db, "workouts"));
-        batch.set(docRef, w);
-        savedWorkouts.push({ id: docRef.id, ...w });
+      try {
+        const batch = writeBatch(db);
+        for (const w of workoutsToSave) {
+          const docRef = doc(collection(db, "workouts"));
+          const finalItem = { id: docRef.id, ...w };
+          batch.set(docRef, w);
+          savedWorkouts.push(finalItem);
+        }
+        await batch.commit();
+      } catch (err) {
+        console.warn("Firestore batch write workouts warning, using dual local persistence:", err);
       }
-
-      await batch.commit();
-      return savedWorkouts;
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const savedWorkouts = [];
-      const now = Date.now();
-
-      workoutsToSave.forEach((w, idx) => {
-        const id = `w_${now}_${idx}`;
-        const finalWorkout = { id, ...w };
-        workouts.push(finalWorkout);
-        savedWorkouts.push(finalWorkout);
-      });
-
-      localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-      return savedWorkouts;
     }
+
+    const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    workoutsToSave.forEach((w, idx) => {
+      const id = savedWorkouts[idx]?.id || `w_${now}_${idx}`;
+      const finalWorkout = { id, ...w };
+      if (!localWorkouts.some(existing => existing.id === id)) {
+        localWorkouts.push(finalWorkout);
+      }
+      if (!savedWorkouts[idx]) {
+        savedWorkouts.push(finalWorkout);
+      }
+    });
+
+    localStorage.setItem("mg_workouts", JSON.stringify(localWorkouts));
+    return savedWorkouts;
   },
 
   // Completion Logs
@@ -721,18 +862,35 @@ export const dataService = {
   async updateWorkout(workoutId, updatedFields) {
     if (isFirebaseConfigured) {
       const docRef = doc(db, "workouts", workoutId);
-      await updateDoc(docRef, updatedFields);
-      return { id: workoutId, ...updatedFields };
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const idx = workouts.findIndex(w => w.id === workoutId);
-      if (idx !== -1) {
-        workouts[idx] = { ...workouts[idx], ...updatedFields };
-        localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-        return workouts[idx];
-      }
-      throw new Error("Workout not found");
+      await updateDoc(docRef, updatedFields).catch(async (err) => {
+        console.warn("Firestore updateDoc /workouts error, trying setDoc merge:", err);
+        await setDoc(docRef, updatedFields, { merge: true }).catch(() => {});
+      });
     }
+
+    // Always update Local Storage Cache
+    const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    const idx = workouts.findIndex(w => w.id === workoutId);
+    if (idx !== -1) {
+      workouts[idx] = { ...workouts[idx], ...updatedFields };
+      localStorage.setItem("mg_workouts", JSON.stringify(workouts));
+    }
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("mg_workouts_")) {
+        try {
+          const list = JSON.parse(localStorage.getItem(key) || "[]");
+          const sIdx = list.findIndex(w => w.id === workoutId);
+          if (sIdx !== -1) {
+            list[sIdx] = { ...list[sIdx], ...updatedFields };
+            localStorage.setItem(key, JSON.stringify(list));
+          }
+        } catch (e) {}
+      }
+    }
+
+    return { id: workoutId, ...updatedFields };
   },
 
   async updateWorkoutLog(logId, updatedFields) {

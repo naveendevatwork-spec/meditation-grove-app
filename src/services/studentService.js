@@ -13,22 +13,25 @@ export const studentService = {
     if (!uid) throw new Error("Student UID is required");
 
     if (isFirebaseConfigured) {
-      // 1. Update /students/{uid}
+      const chapterVal = profile.chapter || null;
+
+      // 1. Update /students/{uid} with profile & chapter
       const studentDocRef = doc(db, "students", uid);
       await setDoc(studentDocRef, {
         uid,
+        chapter: chapterVal,
         profile,
         updatedAt: serverTimestamp()
       }, { merge: true }).catch(err => console.warn("Firestore setDoc /students profile error:", err));
 
-      // 2. Update /users/{uid}
+      // 2. Update /users/{uid} with profile & chapter
       const userDocRef = doc(db, "users", uid);
-      await updateDoc(userDocRef, {
+      await setDoc(userDocRef, {
+        uid,
+        chapter: chapterVal,
         profile,
         updatedAt: serverTimestamp()
-      }).catch(async () => {
-        await setDoc(userDocRef, { uid, profile, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
-      });
+      }, { merge: true }).catch(err => console.warn("Firestore setDoc /users profile error:", err));
 
       // 3. Log history entry: /history/{uid_date}
       const todayStr = new Date().toISOString().split('T')[0];
@@ -38,16 +41,28 @@ export const studentService = {
         date: todayStr,
         weight: parseFloat(profile.weight || 0),
         bmi: parseFloat(profile.bmi || 0)
-      }).catch(() => {});
+      }, { merge: true }).catch(() => {});
     }
 
     // Local Storage Dual-Write Persistence
     localStorage.setItem(`mg_profile_${uid}`, JSON.stringify(profile));
     const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-    if (users[uid]) {
-      users[uid].profile = profile;
-      localStorage.setItem("mg_users", JSON.stringify(users));
+    if (!users[uid]) {
+      users[uid] = { uid, role: "student" };
     }
+    users[uid].profile = profile;
+    users[uid].chapter = profile.chapter;
+    localStorage.setItem("mg_users", JSON.stringify(users));
+
+    // Synchronize active session in localStorage
+    try {
+      const activeSession = JSON.parse(localStorage.getItem("mg_session") || "null");
+      if (activeSession && activeSession.uid === uid) {
+        activeSession.profile = profile;
+        activeSession.chapter = profile.chapter;
+        localStorage.setItem("mg_session", JSON.stringify(activeSession));
+      }
+    } catch (e) {}
 
     const historyKey = `mg_history_${uid}`;
     const history = JSON.parse(localStorage.getItem(historyKey) || "[]");
@@ -95,11 +110,12 @@ export const studentService = {
     // Local Storage Dual-Write Persistence
     localStorage.setItem(`mg_assessment_${uid}`, JSON.stringify(assessment));
     const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-    if (users[uid]) {
-      users[uid].registrationCompleted = true;
-      users[uid].assessment = assessment;
-      localStorage.setItem("mg_users", JSON.stringify(users));
+    if (!users[uid]) {
+      users[uid] = { uid, role: "student" };
     }
+    users[uid].registrationCompleted = true;
+    users[uid].assessment = assessment;
+    localStorage.setItem("mg_users", JSON.stringify(users));
 
     return { success: true };
   },

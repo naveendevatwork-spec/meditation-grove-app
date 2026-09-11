@@ -7,6 +7,7 @@ export const BiometricsTab = ({ profile, onSave }) => {
   const [bloodGroup, setBloodGroup] = useState(profile?.bloodGroup || "O+");
   const [age, setAge] = useState(profile?.age || "");
   const [gender, setGender] = useState(profile?.gender || "Male");
+  const [chapter, setChapter] = useState(profile?.chapter || "");
   const [goals, setGoals] = useState(profile?.goals || "");
   const [injuries, setInjuries] = useState(profile?.injuries || "");
   const [allergies, setAllergies] = useState(profile?.allergies || "");
@@ -57,6 +58,7 @@ export const BiometricsTab = ({ profile, onSave }) => {
       bloodGroup,
       age: parseInt(age) || 0,
       gender,
+      chapter,
       goals,
       injuries,
       allergies,
@@ -133,6 +135,19 @@ export const BiometricsTab = ({ profile, onSave }) => {
               {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
                 <option key={bg} value={bg}>{bg}</option>
               ))}
+            </select>
+          </div>
+
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label">Chapter</label>
+            <select
+              value={chapter}
+              onChange={(e) => setChapter(e.target.value)}
+              className="form-input"
+            >
+              <option value="">Select Chapter</option>
+              <option value="Nedumangad">Nedumangad</option>
+              <option value="Mundela">Mundela</option>
             </select>
           </div>
 

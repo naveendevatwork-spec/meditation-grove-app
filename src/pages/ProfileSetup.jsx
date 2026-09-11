@@ -4,20 +4,15 @@ import { useAuth } from "../context/AuthContext";
 import { dataService } from "../services/dataService";
 import { FileSpreadsheet, Scale, Heart, User, Ruler } from "lucide-react";
 
+import { scrollToTop } from "../App";
+
 export const ProfileSetup = () => {
   const { currentUser, syncLocalSession } = useAuth();
   const navigate = useNavigate();
 
-  // Redirect if wrong state
   useEffect(() => {
-    if (!currentUser) {
-      navigate("/auth?mode=login");
-    } else if (currentUser.role !== "student") {
-      navigate("/trainer");
-    } else if (currentUser.registrationCompleted) {
-      navigate("/dashboard");
-    }
-  }, [currentUser, navigate]);
+    scrollToTop();
+  }, []);
 
   // Fields
   const [dob, setDob] = useState("");
@@ -27,11 +22,41 @@ export const ProfileSetup = () => {
   const [weight, setWeight] = useState("");
   const [bloodGroup, setBloodGroup] = useState("");
   const [occupation, setOccupation] = useState("");
+  const [chapter, setChapter] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Computed values
   const [bmi, setBmi] = useState("");
   const [bmiCategory, setBmiCategory] = useState("");
   const [recommendation, setRecommendation] = useState("");
+
+  // Pre-fill existing user details if available
+  useEffect(() => {
+    if (currentUser) {
+      if (currentUser.chapter) setChapter(currentUser.chapter);
+      if (currentUser.profile) {
+        const p = currentUser.profile;
+        if (p.dob) setDob(p.dob);
+        if (p.gender) setGender(p.gender);
+        if (p.height) setHeight(p.height.toString());
+        if (p.weight) setWeight(p.weight.toString());
+        if (p.bloodGroup) setBloodGroup(p.bloodGroup);
+        if (p.occupation) setOccupation(p.occupation);
+        if (p.chapter) setChapter(p.chapter);
+      }
+    }
+  }, [currentUser]);
+
+  // Redirect if wrong state
+  useEffect(() => {
+    if (!currentUser) {
+      navigate("/auth?mode=login");
+    } else if (currentUser.role !== "student") {
+      navigate("/trainer");
+    } else if (currentUser.registrationCompleted && !isSubmitting) {
+      navigate("/dashboard");
+    }
+  }, [currentUser, navigate, isSubmitting]);
 
   // Calculate age automatically on dob change
   useEffect(() => {
@@ -84,37 +109,59 @@ export const ProfileSetup = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!dob || !gender || !height || !weight || !bloodGroup || !occupation) {
-      alert("Please fill in all biometric fields.");
+
+    if (!currentUser || !currentUser.uid) {
+      alert("No active login session found. Please sign in again.");
+      navigate("/auth?mode=login");
       return;
     }
 
+    if (!dob || !gender || !height || !weight || !bloodGroup || !occupation || !chapter) {
+      alert("Please fill in all biometric fields including your chapter selection.");
+      return;
+    }
+
+    if (!["Nedumangad", "Mundela"].includes(chapter)) {
+      alert("Please select a valid chapter (Nedumangad or Mundela).");
+      return;
+    }
+
+    setIsSubmitting(true);
+
     const profileData = {
-      fullName: currentUser.fullName,
+      fullName: currentUser.fullName || "",
       dob,
-      age: parseInt(age),
+      age: parseInt(age) || 0,
       gender,
       height: parseFloat(height),
       weight: parseFloat(weight),
-      bmi: parseFloat(bmi),
-      bmiCategory,
+      bmi: parseFloat(bmi) || 0,
+      bmiCategory: bmiCategory || "Normal Weight",
       bloodGroup,
-      occupation
+      occupation,
+      chapter
     };
 
     try {
+      // Save student profile in Firestore & local storage
       await dataService.saveStudentProfile(currentUser.uid, profileData);
       
-      // Update Auth context state to mark registrationCompleted
-      syncLocalSession({
+      // Update Auth context state (keep registrationCompleted false until Step 2: Health Assessment is done)
+      const updatedUser = {
         ...currentUser,
-        registrationCompleted: true
-      });
+        chapter,
+        profile: profileData,
+        registrationCompleted: false
+      };
+      
+      syncLocalSession(updatedUser);
 
-      navigate("/assessment");
+      // Navigate to Step 2: Health & Wellness Assessment
+      navigate("/assessment", { replace: true });
     } catch (error) {
       console.error("Save profile error:", error);
-      alert("Failed to save biometrics profile. Please try again.");
+      alert(`Failed to save biometrics profile: ${error.message || "Please try again."}`);
+      setIsSubmitting(false);
     }
   };
 
@@ -131,8 +178,8 @@ export const ProfileSetup = () => {
   return (
     <div style={{ maxWidth: "800px", margin: "40px auto", padding: "0 20px" }}>
       <div style={{ textAlign: "center", marginBottom: "30px" }}>
-        <span className="text-overline">Step 1 of 2</span>
-        <h1 style={{ fontSize: "2.2rem" }}>First-Time Profile Setup</h1>
+        <span className="text-overline">First-Time Profile Setup</span>
+        <h1 style={{ fontSize: "2.2rem" }}>Biometrics & Chapter Selection</h1>
         <p style={{ color: "var(--muted-text)" }}>Let's compile your health stats to assist the trainer in crafting your routines</p>
       </div>
 
@@ -145,6 +192,15 @@ export const ProfileSetup = () => {
           <div className="form-group" style={{ margin: 0 }}>
             <label className="form-label">Full Name</label>
             <input type="text" disabled className="form-input" value={currentUser?.fullName || ""} style={{ background: "var(--accent-light)", cursor: "not-allowed" }} />
+          </div>
+
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label">Which chapter do you belong to?</label>
+            <select required value={chapter} onChange={(e) => setChapter(e.target.value)} className="form-input">
+              <option value="">Choose a chapter</option>
+              <option value="Nedumangad">Nedumangad</option>
+              <option value="Mundela">Mundela</option>
+            </select>
           </div>
 
           <div className="form-group" style={{ margin: 0 }}>
@@ -216,8 +272,23 @@ export const ProfileSetup = () => {
           )}
         </div>
 
-        <button type="submit" className="btn-primary" style={{ width: "100%", padding: "16px", borderRadius: "var(--radius-md)" }}>
-          Save Biometrics & Continue <FileSpreadsheet size={18} />
+        <button 
+          type="submit" 
+          disabled={isSubmitting}
+          className="btn-primary" 
+          style={{ 
+            width: "100%", 
+            padding: "16px", 
+            borderRadius: "var(--radius-md)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            opacity: isSubmitting ? 0.7 : 1,
+            cursor: isSubmitting ? "not-allowed" : "pointer"
+          }}
+        >
+          {isSubmitting ? "Saving Biometrics & Completing Setup..." : "Save Biometrics & Continue"} <FileSpreadsheet size={18} />
         </button>
       </form>
 

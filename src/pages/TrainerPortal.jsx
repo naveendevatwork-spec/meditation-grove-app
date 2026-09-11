@@ -35,41 +35,9 @@ export const TrainerPortal = () => {
   const [editAssignedData, setEditAssignedData] = useState({ completed: false, notes: "", startDate: "", dueDate: "" });
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Add & Remove Student Modals State
-  const [showAddStudentModal, setShowAddStudentModal] = useState(false);
-  const [addStudentEmail, setAddStudentEmail] = useState("");
-  const [addStudentLoading, setAddStudentLoading] = useState(false);
-  const [addStudentError, setAddStudentError] = useState("");
-  const [addStudentSuccess, setAddStudentSuccess] = useState("");
-
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [studentToRemove, setStudentToRemove] = useState(null);
   const [removeLoading, setRemoveLoading] = useState(false);
-
-  const handleAddStudentSubmit = async (e) => {
-    e.preventDefault();
-    if (!addStudentEmail.trim()) {
-      setAddStudentError("Please enter a valid student email address.");
-      return;
-    }
-    setAddStudentLoading(true);
-    setAddStudentError("");
-    setAddStudentSuccess("");
-    try {
-      await dataService.addStudentByEmail(addStudentEmail.trim(), currentUser?.uid);
-      setAddStudentSuccess(`Successfully linked student account (${addStudentEmail.trim()}).`);
-      setAddStudentEmail("");
-      await loadPortalData();
-      setTimeout(() => {
-        setShowAddStudentModal(false);
-        setAddStudentSuccess("");
-      }, 1400);
-    } catch (err) {
-      setAddStudentError(err.message || "Failed to add student. Please try again.");
-    } finally {
-      setAddStudentLoading(false);
-    }
-  };
 
   const handleRemoveStudentConfirm = async () => {
     if (!studentToRemove) return;
@@ -102,6 +70,7 @@ export const TrainerPortal = () => {
 
   // Search & Refresh States
   const [studentSearch, setStudentSearch] = useState("");
+  const [chapterFilter, setChapterFilter] = useState("All");
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("All");
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -290,6 +259,14 @@ export const TrainerPortal = () => {
   }, [currentUser]);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    const containers = document.querySelectorAll(".app-main-content, .dashboard-main-container, .dashboard-root-layout, .standard-root-layout, main, section");
+    containers.forEach(el => { if (el) el.scrollTop = 0; });
+  }, [activeTab, selectedStudent, mobileShowDetail]);
+
+  useEffect(() => {
     if (selectedStudent) {
       const fetchStudentDetails = async () => {
         try {
@@ -308,14 +285,22 @@ export const TrainerPortal = () => {
     }
   }, [selectedStudent]);
 
-  // Handle student search & select across all profile attributes and condition tags
+  // Handle student search & select across all profile attributes, chapters, and condition tags
   const filteredStudents = students.filter(s => {
+    // 1. Chapter Filter
+    const sChapter = (s.chapter || s.profile?.chapter || "").toLowerCase().trim();
+    if (chapterFilter !== "All" && sChapter !== chapterFilter.toLowerCase().trim()) {
+      return false;
+    }
+
+    // 2. Search Query Filter
     if (!studentSearch.trim()) return true;
     const q = studentSearch.toLowerCase().trim();
 
     const nameMatch = (s.fullName || "").toLowerCase().includes(q);
     const emailMatch = (s.email || "").toLowerCase().includes(q);
     const phoneMatch = (s.phone || s.profile?.phone || "").toLowerCase().includes(q);
+    const chapterMatch = sChapter.includes(q);
     const bmiMatch = (s.profile?.bmiCategory || "").toLowerCase().includes(q);
     const occupationMatch = (s.profile?.occupation || "").toLowerCase().includes(q);
     const genderMatch = (s.profile?.gender || "").toLowerCase().includes(q);
@@ -337,7 +322,7 @@ export const TrainerPortal = () => {
       }
     }
 
-    return nameMatch || emailMatch || phoneMatch || bmiMatch || occupationMatch || genderMatch || bloodMatch || goalsMatch || injuriesMatch || medMatch || conditionMatch;
+    return nameMatch || emailMatch || phoneMatch || chapterMatch || bmiMatch || occupationMatch || genderMatch || bloodMatch || goalsMatch || injuriesMatch || medMatch || conditionMatch;
   });
 
   // Handle exercise filters
@@ -373,6 +358,44 @@ export const TrainerPortal = () => {
       setExercises(updatedExs);
     } catch (error) {
       console.error(error);
+    }
+  };
+
+  const applyExerciseConfig = (selectedEx) => {
+    if (!selectedEx) return;
+    if (selectedEx.targets) {
+      setEnableReps(!!selectedEx.targets.reps);
+      setEnableSets(!!selectedEx.targets.sets);
+      setEnableDuration(!!selectedEx.targets.duration);
+      if (selectedEx.targets.duration) {
+        setDurationValue(selectedEx.targets.duration.value);
+        setDurationUnit(selectedEx.targets.duration.unit);
+      }
+    } else {
+      setEnableReps(selectedEx.measurementType === "reps" || !selectedEx.measurementType || selectedEx.measurementType === "default");
+      setEnableSets(selectedEx.measurementType === "reps" || selectedEx.measurementType === "hold" || !selectedEx.measurementType || selectedEx.measurementType === "default");
+      setEnableDuration(selectedEx.measurementType === "hold" || selectedEx.measurementType === "session");
+      if (selectedEx.measurementType === "hold") {
+        setDurationValue(selectedEx.holdTime || selectedEx.defaultTarget?.holdTime || 30);
+        setDurationUnit("seconds");
+      } else if (selectedEx.measurementType === "session") {
+        setDurationValue(selectedEx.duration || selectedEx.defaultDuration || 5);
+        setDurationUnit("minutes");
+      }
+    }
+  };
+
+  const handleSelectExercise = (selectedId) => {
+    const selectedEx = exercises.find(ex => ex.id === selectedId);
+    if (selectedEx) {
+      applyExerciseConfig(selectedEx);
+      setAssignForm(prev => ({
+        ...prev,
+        workoutId: selectedId,
+        name: selectedEx.name,
+        description: selectedEx.description || "",
+        categoryId: selectedEx.category || prev.categoryId
+      }));
     }
   };
 
@@ -544,7 +567,7 @@ export const TrainerPortal = () => {
         }
       }));
 
-      await dataService.assignMultipleWorkouts(assignForm.studentId, workoutsPayload);
+      await dataService.assignMultipleWorkouts(assignForm.studentId, workoutsPayload, currentUser?.uid);
       
       alert(`🧘 Successfully assigned all staged workouts (${stagedWorkouts.length}) in a single transaction.`);
       
@@ -584,50 +607,22 @@ export const TrainerPortal = () => {
   };
 
   const triggerAssignQuick = (studentId, prefillWorkout = null) => {
-    setAssignForm(prev => {
-      const base = {
-        ...prev,
-        studentId,
-        assignmentDate: new Date().toISOString().split("T")[0],
-        startDate: new Date().toISOString().split("T")[0],
-        dueDate: new Date().toISOString().split("T")[0],
-      };
-      if (prefillWorkout) {
-        // Preset checkable target targets
-        if (prefillWorkout.targets) {
-          setEnableReps(!!prefillWorkout.targets.reps);
-          setEnableSets(!!prefillWorkout.targets.sets);
-          setEnableDuration(!!prefillWorkout.targets.duration);
-          if (prefillWorkout.targets.duration) {
-            setDurationValue(prefillWorkout.targets.duration.value);
-            setDurationUnit(prefillWorkout.targets.duration.unit);
-          }
-        } else {
-          setEnableReps(prefillWorkout.measurementType === "reps" || !prefillWorkout.measurementType);
-          setEnableSets(prefillWorkout.measurementType === "reps" || prefillWorkout.measurementType === "hold" || !prefillWorkout.measurementType);
-          setEnableDuration(prefillWorkout.measurementType === "hold" || prefillWorkout.measurementType === "session");
-          if (prefillWorkout.measurementType === "hold") {
-            setDurationValue(prefillWorkout.holdTime || 30);
-            setDurationUnit("seconds");
-          } else if (prefillWorkout.measurementType === "session") {
-            setDurationValue(prefillWorkout.duration || 5);
-            setDurationUnit("minutes");
-          }
-        }
+    const defaultEx = prefillWorkout || exercises.find(ex => ex.category === "Asanas (Yogic Postures & Physical Practice)") || exercises[0];
+    if (defaultEx) {
+      applyExerciseConfig(defaultEx);
+    }
 
-        return {
-          ...base,
-          categoryId: prefillWorkout.category,
-          workoutId: prefillWorkout.id,
-          name: prefillWorkout.name,
-          description: prefillWorkout.description,
-          repetitions: prefillWorkout.defaultTarget?.reps || prefillWorkout.defaultReps || 10,
-          sets: prefillWorkout.defaultTarget?.sets || prefillWorkout.defaultSets || 2,
-          restTime: prefillWorkout.defaultTarget?.restTime || prefillWorkout.defaultRest || 30,
-        };
-      }
-      return base;
-    });
+    setAssignForm(prev => ({
+      ...prev,
+      studentId,
+      categoryId: defaultEx ? defaultEx.category : "Asanas (Yogic Postures & Physical Practice)",
+      workoutId: defaultEx ? defaultEx.id : "",
+      name: defaultEx ? defaultEx.name : "",
+      description: defaultEx ? (defaultEx.description || "") : "",
+      assignmentDate: new Date().toISOString().split("T")[0],
+      startDate: new Date().toISOString().split("T")[0],
+      dueDate: new Date().toISOString().split("T")[0],
+    }));
     setActiveTab("assign");
   };
 
@@ -722,46 +717,51 @@ export const TrainerPortal = () => {
               }}
             >
               <div className="glass-card" style={{ padding: "20px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
+                {/* Registered Students Header with Reload Button */}
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>
                   <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--primary-hover)", margin: 0 }}>
-                    Registered Students ({students.length})
+                    Registered Students ({filteredStudents.length})
                   </h3>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    <button
-                      onClick={handleManualRefresh}
-                      disabled={isRefreshing}
-                      className="btn-secondary"
-                      title="Force Refresh Students List from Server"
-                      style={{ padding: "6px 8px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", minWidth: "32px", minHeight: "32px" }}
-                    >
-                      <RotateCw size={14} className={isRefreshing ? "spin-animation" : ""} />
-                    </button>
-                    <button
-                      onClick={() => setShowAddStudentModal(true)}
-                      className="btn-primary"
-                      style={{ padding: "6px 12px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                    >
-                      <UserPlus size={14} /> + Add Student
-                    </button>
-                  </div>
+                  <button
+                    onClick={handleManualRefresh}
+                    disabled={isRefreshing}
+                    className="btn-secondary"
+                    title="Reload student list"
+                    style={{ padding: "5px 12px", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: "5px", borderRadius: "8px", fontWeight: 600 }}
+                  >
+                    <RotateCw size={13} className={isRefreshing ? "spin-animation" : ""} /> Reload
+                  </button>
                 </div>
 
-                <div style={{ position: "relative", marginBottom: "16px" }}>
-                  <Search size={16} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--muted-text)" }} />
-                  <input
-                    type="text"
-                    placeholder="Find student by name/email..."
-                    value={studentSearch}
-                    onChange={(e) => setStudentSearch(e.target.value)}
+                {/* Search Bar and Chapter Filter */}
+                <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap", alignItems: "center" }}>
+                  <div style={{ position: "relative", flex: 1, minWidth: "160px" }}>
+                    <Search size={16} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--muted-text)" }} />
+                    <input
+                      type="text"
+                      placeholder="Find student by name/email..."
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      className="form-input"
+                      style={{ paddingLeft: "32px", fontSize: "0.88rem" }}
+                    />
+                  </div>
+
+                  <select
+                    value={chapterFilter}
+                    onChange={(e) => setChapterFilter(e.target.value)}
                     className="form-input"
-                    style={{ paddingLeft: "32px", fontSize: "0.88rem" }}
-                  />
+                    style={{ width: "auto", minWidth: "135px", fontSize: "0.85rem", background: "white", cursor: "pointer", fontWeight: 600 }}
+                  >
+                    <option value="All">All Chapters</option>
+                    <option value="Nedumangad">Nedumangad</option>
+                    <option value="Mundela">Mundela</option>
+                  </select>
                 </div>
 
                 {filteredStudents.length === 0 ? (
                   <div style={{ padding: "30px 10px", textAlign: "center" }}>
                     <p style={{ fontSize: "0.9rem", color: "var(--muted-text)", fontWeight: 600 }}>No students found.</p>
-                    <p style={{ fontSize: "0.78rem", color: "var(--muted-text)", marginTop: "4px" }}>Click + Add Student above to link student accounts by email.</p>
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -824,23 +824,16 @@ export const TrainerPortal = () => {
                   {/* Header profile details info */}
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "18px" }}>
                     <div>
-                      <h2 style={{ fontSize: "1.7rem", color: "var(--primary-hover)" }}>{selectedStudent.fullName}</h2>
-                      <p style={{ color: "var(--muted-text)", fontSize: "0.88rem" }}>📧 {selectedStudent.email} | 📞 {selectedStudent.phone || selectedStudent.profile?.phone || "Not provided"}</p>
+                      <h2 style={{ fontSize: "1.7rem", color: "var(--primary-hover)", margin: "0 0 4px 0" }}>{selectedStudent.fullName}</h2>
+                      <p style={{ color: "var(--muted-text)", fontSize: "0.88rem", margin: "0 0 8px 0" }}>📧 {selectedStudent.email} | 📞 {selectedStudent.phone || selectedStudent.profile?.phone || "Not provided"}</p>
+                      <span style={{ fontSize: "0.8rem", padding: "4px 10px", borderRadius: "12px", background: "var(--accent-light)", color: "var(--primary-color)", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        📍 Chapter: {selectedStudent.chapter || selectedStudent.profile?.chapter || "Not Specified"}
+                      </span>
                     </div>
                     
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <button onClick={() => triggerAssignQuick(selectedStudent.uid)} className="btn-primary" style={{ padding: "10px 18px", fontSize: "0.85rem", display: "inline-flex", alignItems: "center", gap: "5px" }}>
                         Schedule Workout <Plus size={16} />
-                      </button>
-                      <button 
-                        onClick={() => {
-                          setStudentToRemove(selectedStudent);
-                          setShowRemoveModal(true);
-                        }}
-                        className="btn-secondary"
-                        style={{ padding: "10px 14px", fontSize: "0.85rem", color: "#ef4444", borderColor: "#fca5a5", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                      >
-                        <UserX size={15} /> Remove Link
                       </button>
                     </div>
                   </div>
@@ -1125,6 +1118,20 @@ export const TrainerPortal = () => {
                     )}
                   </div>
 
+                  {/* Remove Student Link Action - Moved to bottom of student details */}
+                  <div style={{ borderTop: "1.5px solid var(--border-color)", paddingTop: "20px", marginTop: "20px", display: "flex", justifyContent: "flex-end" }}>
+                    <button 
+                      onClick={() => {
+                        setStudentToRemove(selectedStudent);
+                        setShowRemoveModal(true);
+                      }}
+                      className="btn-secondary"
+                      style={{ padding: "10px 18px", fontSize: "0.85rem", color: "#ef4444", borderColor: "#fca5a5", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                    >
+                      <UserX size={15} /> Remove Link
+                    </button>
+                  </div>
+
                 </div>
               ) : (
                 <div className="glass-card" style={{ padding: "40px 20px", textAlign: "center" }}>
@@ -1268,8 +1275,24 @@ export const TrainerPortal = () => {
       {activeTab === "assign" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }} className="animate-fade-in">
           
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab("students")}
+              className="btn-secondary"
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "8px 16px", fontSize: "0.88rem", fontWeight: 600 }}
+            >
+              <ArrowLeft size={16} /> Back to Trainer Desk
+            </button>
+            {selectedStudent && (
+              <span style={{ fontSize: "0.88rem", fontWeight: 600, color: "var(--primary-hover)" }}>
+                Target Student: <strong>{selectedStudent.fullName}</strong> ({selectedStudent.email})
+              </span>
+            )}
+          </div>
+
           <form onSubmit={handleAddWorkoutToStage} className="glass-card" style={{ padding: "30px", display: "flex", flexDirection: "column", gap: "20px" }}>
-            <h2 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10.5px" }}>Create & Assign Workout Schedule</h2>
+            <h2 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10.5px", margin: 0 }}>Create & Assign Workout Schedule</h2>
             
             <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: "24px" }} className="mobile-stack-layout">
               
@@ -1279,20 +1302,25 @@ export const TrainerPortal = () => {
                   <label className="form-label">Choose Student receiver</label>
                   <select
                     required
-                    value={assignForm.studentId}
+                    value={assignForm.studentId || selectedStudent?.uid || ""}
                     onChange={(e) => {
-                      setAssignForm(prev => ({ ...prev, studentId: e.target.value }));
+                      const newUid = e.target.value;
+                      setAssignForm(prev => ({ ...prev, studentId: newUid }));
+                      const matched = students.find(s => s.uid === newUid);
+                      if (matched) setSelectedStudent(matched);
                       setStagedWorkouts([]);
                     }}
                     className="form-input"
                   >
                     <option value="">Select Student</option>
                     {students
-                      .filter(s => s && s.role === "student" && s.fullName && s.email)
-                      .filter(s => !s.fullName.toLowerCase().includes("test") && !s.email.toLowerCase().includes("test") && !s.fullName.toLowerCase().includes("admin") && !s.email.toLowerCase().includes("admin"))
-                      .filter((s, idx, self) => self.findIndex(t => t.email.toLowerCase() === s.email.toLowerCase() || t.uid === s.uid) === idx)
+                      .filter(s => s && s.role !== "trainer" && !(s.email || "").toLowerCase().includes("trainer"))
+                      .filter(s => !s.removed && s.role !== "removed_student")
+                      .filter((s, idx, self) => self.findIndex(t => (t.uid && s.uid ? t.uid === s.uid : t.email?.toLowerCase() === s.email?.toLowerCase())) === idx)
                       .map(s => (
-                        <option key={s.uid} value={s.uid}>{s.fullName} ({s.email})</option>
+                        <option key={s.uid || s.id} value={s.uid || s.id}>
+                          {s.fullName || s.email?.split("@")[0] || "Student"} ({s.email || "No Email"})
+                        </option>
                       ))}
                   </select>
                 </div>
@@ -1302,7 +1330,15 @@ export const TrainerPortal = () => {
                   <select
                     required
                     value={assignForm.categoryId}
-                    onChange={(e) => setAssignForm(prev => ({ ...prev, categoryId: e.target.value, workoutId: "", name: "", description: "" }))}
+                    onChange={(e) => {
+                      const cat = e.target.value;
+                      const matchedEx = exercises.find(ex => matchCategory(ex.category, cat));
+                      if (matchedEx) {
+                        handleSelectExercise(matchedEx.id);
+                      } else {
+                        setAssignForm(prev => ({ ...prev, categoryId: cat, workoutId: "", name: "", description: "" }));
+                      }
+                    }}
                     className="form-input"
                   >
                   <option value="">Select Category</option>
@@ -2122,60 +2158,7 @@ export const TrainerPortal = () => {
         </div>
       )}
 
-      {/* Add Student Modal */}
-      {showAddStudentModal && (
-        <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1150, padding: "16px" }}>
-          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "440px", width: "100%", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", paddingBottom: "12px", borderBottom: "1px solid #e2e8f0" }}>
-              <h3 style={{ margin: 0, fontSize: "1.15rem", color: "#143e23", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
-                <UserPlus size={20} /> Add Student Account
-              </h3>
-              <button onClick={() => setShowAddStudentModal(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}>
-                <X size={20} />
-              </button>
-            </div>
 
-            <form onSubmit={handleAddStudentSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              <p style={{ fontSize: "0.86rem", color: "var(--muted-text)", margin: 0 }}>
-                Enter the email address of the registered student to link them directly to your trainer dashboard.
-              </p>
-
-              {addStudentError && (
-                <div style={{ background: "#fef2f2", color: "#991b1b", padding: "10px 12px", borderRadius: "8px", fontSize: "0.84rem", borderLeft: "4px solid #ef4444" }}>
-                  {addStudentError}
-                </div>
-              )}
-
-              {addStudentSuccess && (
-                <div style={{ background: "#f0fdf4", color: "#166534", padding: "10px 12px", borderRadius: "8px", fontSize: "0.84rem", borderLeft: "4px solid #22c55e" }}>
-                  {addStudentSuccess}
-                </div>
-              )}
-
-              <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" style={{ fontSize: "0.82rem" }}>Student Email Address</label>
-                <input
-                  type="email"
-                  placeholder="student@example.com"
-                  value={addStudentEmail}
-                  onChange={(e) => setAddStudentEmail(e.target.value)}
-                  className="form-input"
-                  required
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
-                <button type="button" onClick={() => setShowAddStudentModal(false)} className="btn-secondary" style={{ flex: 1 }}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={addStudentLoading} className="btn-primary" style={{ flex: 1 }}>
-                  {addStudentLoading ? "Linking..." : "Add Student"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Remove Student Confirmation Modal */}
       {showRemoveModal && studentToRemove && (

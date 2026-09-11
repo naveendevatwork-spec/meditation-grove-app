@@ -5,6 +5,8 @@ import { Mail, Lock, User, Users, AlertCircle, CheckCircle2, ChevronLeft, Eye, E
 import { auth, isFirebaseConfigured } from "../services/firebase";
 import { dataService } from "../services/dataService";
 
+import { scrollToTop } from "../App";
+
 export const Auth = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -43,7 +45,12 @@ export const Auth = () => {
     setErrorMsg("");
     setSuccessMsg("");
     setPendingVerification(false);
+    scrollToTop();
   }, [searchParams]);
+
+  useEffect(() => {
+    scrollToTop();
+  }, [isLogin, pendingVerification]);
 
   // If user is authenticated and verified, redirect automatically
   useEffect(() => {

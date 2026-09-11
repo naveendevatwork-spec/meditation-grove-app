@@ -20,6 +20,15 @@ export const HealthAssessment = () => {
   // Current Step state (1 or 2)
   const [currentStep, setCurrentStep] = useState(1);
 
+  // Always reset scroll to absolute top when step changes
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    const containers = document.querySelectorAll(".app-main-content, .dashboard-main-container, .dashboard-root-layout, .standard-root-layout, main, section");
+    containers.forEach(el => { if (el) el.scrollTop = 0; });
+  }, [currentStep]);
+
   // Checkboxes state
   const [conditions, setConditions] = useState({
     diabetes: false,
@@ -117,25 +126,8 @@ export const HealthAssessment = () => {
             transform: currentStep === 1 ? "translateX(0%)" : "translateX(-50%)",
             transition: "transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)"
           }}>
-            {/* Step 1: Personal Details & Conditions */}
+            {/* Step 1: Conditions */}
             <div style={{ width: "50%", paddingRight: "15px", flexShrink: 0, boxSizing: "border-box" }}>
-              {/* Personal Details summary box */}
-              <div className="glass-card" style={{ padding: "32px", marginBottom: "24px" }}>
-                <h3 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "15px", fontWeight: 700 }}>
-                  Personal Details Summary
-                </h3>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "15px", fontSize: "1.05rem" }}>
-                  <div>
-                    <span style={{ color: "var(--muted-text)" }}>Name: </span>
-                    <strong>{currentUser?.fullName || "Valued Student"}</strong>
-                  </div>
-                  <div>
-                    <span style={{ color: "var(--muted-text)" }}>Email: </span>
-                    <strong>{currentUser?.email || "N/A"}</strong>
-                  </div>
-                </div>
-              </div>
-
               {/* Conditions checklist */}
               <div className="glass-card" style={{ padding: "32px" }}>
                 <h3 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "20px", display: "flex", alignItems: "center", gap: "8.5px", fontWeight: 700 }}>

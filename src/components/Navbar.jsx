@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { App as CapApp } from "@capacitor/app";
 import { useAuth } from "../context/AuthContext";
 import { SvgLogo } from "./SvgLogo";
 import { 
@@ -31,11 +32,67 @@ export const Navbar = () => {
   const [trainerDrawerOpen, setTrainerDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
+  // Toggle drawer event listener
   useEffect(() => {
-    const handleToggle = () => setTrainerDrawerOpen(prev => !prev);
-    window.addEventListener("toggle-trainer-drawer", handleToggle);
-    return () => window.removeEventListener("toggle-trainer-drawer", handleToggle);
+    const handleToggleTrainer = () => setTrainerDrawerOpen(prev => !prev);
+    const handleToggleStudent = () => setStudentDrawerOpen(prev => !prev);
+    const handleCloseAll = () => {
+      setTrainerDrawerOpen(false);
+      setStudentDrawerOpen(false);
+      setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("toggle-trainer-drawer", handleToggleTrainer);
+    window.addEventListener("toggle-student-drawer", handleToggleStudent);
+    window.addEventListener("close-all-drawers", handleCloseAll);
+
+    return () => {
+      window.removeEventListener("toggle-trainer-drawer", handleToggleTrainer);
+      window.removeEventListener("toggle-student-drawer", handleToggleStudent);
+      window.removeEventListener("close-all-drawers", handleCloseAll);
+    };
   }, []);
+
+  // Hardware Back Button (Android Capacitor) & Escape Key handler
+  useEffect(() => {
+    let backListener;
+    const setupBackListener = async () => {
+      try {
+        backListener = await CapApp.addListener("backButton", () => {
+          if (studentDrawerOpen || trainerDrawerOpen || mobileMenuOpen) {
+            setStudentDrawerOpen(false);
+            setTrainerDrawerOpen(false);
+            setMobileMenuOpen(false);
+          } else if (location.pathname !== "/" && location.pathname !== "/dashboard" && location.pathname !== "/trainer") {
+            navigate(-1);
+          } else {
+            CapApp.exitApp();
+          }
+        });
+      } catch (e) {
+        // Web fallback
+      }
+    };
+
+    setupBackListener();
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setStudentDrawerOpen(false);
+        setTrainerDrawerOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      if (backListener && typeof backListener.remove === "function") {
+        backListener.remove();
+      }
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [studentDrawerOpen, trainerDrawerOpen, mobileMenuOpen, location.pathname, navigate]);
 
   useEffect(() => {
     let ticking = false;
@@ -58,6 +115,9 @@ export const Navbar = () => {
 
   const handleLogout = async () => {
     try {
+      setStudentDrawerOpen(false);
+      setTrainerDrawerOpen(false);
+      setMobileMenuOpen(false);
       await logout();
       navigate("/auth?mode=login");
     } catch (error) {
@@ -65,7 +125,6 @@ export const Navbar = () => {
     }
   };
 
-  const isLinkActive = (path) => location.pathname === path;
   const isStudentDashboard = location.pathname.startsWith("/dashboard");
   const isTrainerPortal = location.pathname.startsWith("/trainer") || currentUser?.role === "trainer";
   const activeTab = searchParams.get("tab") || (isTrainerPortal ? "students" : "dashboard");
@@ -231,8 +290,13 @@ export const Navbar = () => {
               display: "flex" 
             }}
           >
+            {/* Backdrop */}
             <div 
               onClick={() => setStudentDrawerOpen(false)}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                setStudentDrawerOpen(false);
+              }}
               style={{
                 position: "absolute",
                 top: 0,
@@ -241,8 +305,12 @@ export const Navbar = () => {
                 height: "100%",
                 background: "rgba(0, 0, 0, 0.45)",
                 backdropFilter: "blur(3px)",
-                WebkitBackdropFilter: "blur(3px)"
+                WebkitBackdropFilter: "blur(3px)",
+                cursor: "pointer"
               }}
+              role="button"
+              aria-label="Close navigation drawer backdrop"
+              tabIndex={0}
             />
 
             <div 
@@ -282,9 +350,28 @@ export const Navbar = () => {
 
                   <button
                     onClick={() => setStudentDrawerOpen(false)}
-                    style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: "4px" }}
+                    onTouchEnd={(e) => {
+                      e.preventDefault();
+                      setStudentDrawerOpen(false);
+                    }}
+                    style={{ 
+                      background: "#f1f5f9", 
+                      border: "1px solid #cbd5e1", 
+                      color: "#334155", 
+                      cursor: "pointer", 
+                      width: "42px",
+                      height: "42px",
+                      borderRadius: "50%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                      padding: 0
+                    }}
+                    aria-label="Close navigation menu"
                   >
-                    <X size={20} />
+                    <X size={22} strokeWidth={2.5} />
                   </button>
                 </div>
 
@@ -295,6 +382,7 @@ export const Navbar = () => {
                       <button
                         key={item.id}
                         onClick={() => handleStudentNav(item.id)}
+                        onTouchEnd={() => handleStudentNav(item.id)}
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -346,10 +434,8 @@ export const Navbar = () => {
                 </div>
 
                 <button
-                  onClick={() => {
-                    setStudentDrawerOpen(false);
-                    handleLogout();
-                  }}
+                  onClick={handleLogout}
+                  onTouchEnd={handleLogout}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -459,6 +545,10 @@ export const Navbar = () => {
           {/* Backdrop */}
           <div 
             onClick={() => setTrainerDrawerOpen(false)}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              setTrainerDrawerOpen(false);
+            }}
             style={{
               position: "absolute",
               top: 0,
@@ -467,8 +557,12 @@ export const Navbar = () => {
               height: "100%",
               background: "rgba(0, 0, 0, 0.45)",
               backdropFilter: "blur(3px)",
-              WebkitBackdropFilter: "blur(3px)"
+              WebkitBackdropFilter: "blur(3px)",
+              cursor: "pointer"
             }}
+            role="button"
+            aria-label="Close trainer drawer overlay"
+            tabIndex={0}
           />
 
           {/* Left Slide-in Container */}
@@ -510,9 +604,28 @@ export const Navbar = () => {
 
                 <button
                   onClick={() => setTrainerDrawerOpen(false)}
-                  style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: "4px" }}
+                  onTouchEnd={(e) => {
+                    e.preventDefault();
+                    setTrainerDrawerOpen(false);
+                  }}
+                  style={{ 
+                    background: "#f1f5f9", 
+                    border: "1px solid #cbd5e1", 
+                    color: "#334155", 
+                    cursor: "pointer", 
+                    width: "42px",
+                    height: "42px",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                    padding: 0
+                  }}
+                  aria-label="Close trainer drawer"
                 >
-                  <X size={22} />
+                  <X size={22} strokeWidth={2.5} />
                 </button>
               </div>
 
@@ -525,6 +638,7 @@ export const Navbar = () => {
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <button
                     onClick={() => handleTrainerNav("students")}
+                    onTouchEnd={() => handleTrainerNav("students")}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -557,6 +671,7 @@ export const Navbar = () => {
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <button
                     onClick={() => handleTrainerNav("library")}
+                    onTouchEnd={() => handleTrainerNav("library")}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -580,6 +695,7 @@ export const Navbar = () => {
 
                   <button
                     onClick={() => handleTrainerNav("assign")}
+                    onTouchEnd={() => handleTrainerNav("assign")}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -635,10 +751,8 @@ export const Navbar = () => {
               </div>
 
               <button
-                onClick={() => {
-                  setTrainerDrawerOpen(false);
-                  handleLogout();
-                }}
+                onClick={handleLogout}
+                onTouchEnd={handleLogout}
                 style={{
                   display: "flex",
                   alignItems: "center",

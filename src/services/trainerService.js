@@ -18,6 +18,44 @@ export const trainerService = {
   async getStudentsForTrainer(trainerId = null, forceServer = false) {
     const studentMap = new Map();
 
+    const addOrMergeStudent = (uid, data) => {
+      if (!uid || !data) return;
+      const emailLower = (data.email || "").toLowerCase().trim();
+      const role = (data.role || "student").toLowerCase().trim();
+
+      // Skip explicit trainer/admin roles or removed status
+      if (role === "trainer" || role === "admin" || data.removed || role === "removed_student") return;
+
+      // Find if we already have this student by UID or email
+      let existingKey = uid;
+      if (!studentMap.has(uid) && emailLower) {
+        for (const [k, v] of studentMap.entries()) {
+          if ((v.email || "").toLowerCase().trim() === emailLower) {
+            existingKey = k;
+            break;
+          }
+        }
+      }
+
+      const existing = studentMap.get(existingKey) || {};
+      const mergedChapter = data.chapter || data.profile?.chapter || existing.chapter || existing.profile?.chapter || null;
+
+      const merged = {
+        ...existing,
+        ...data,
+        uid: existingKey || uid,
+        role: "student",
+        fullName: data.fullName || existing.fullName || (emailLower ? emailLower.split("@")[0] : "Student"),
+        email: data.email || existing.email || "",
+        phone: data.phone || existing.phone || data.profile?.phone || "",
+        chapter: mergedChapter,
+        profile: { ...(existing.profile || {}), ...(data.profile || {}), chapter: mergedChapter },
+        assessment: { ...(existing.assessment || {}), ...(data.assessment || {}) }
+      };
+
+      studentMap.set(existingKey || uid, merged);
+    };
+
     if (isFirebaseConfigured) {
       // 1. Query /students collection
       try {
@@ -28,23 +66,9 @@ export const trainerService = {
 
         for (const sdoc of snapshot.docs) {
           const sdata = sdoc.data();
-          if (!sdata) continue;
-
-          const emailLower = (sdata.email || "").toLowerCase();
-          const role = (sdata.role || "student").toLowerCase();
-          if (role === "trainer" || emailLower.includes("trainer")) continue;
-          if (sdata.removed || role === "removed_student") continue;
-
-          const uid = sdata.uid || sdoc.id;
-          const fullStudent = await studentService.getStudent(uid).catch(() => null);
-
-          studentMap.set(uid, {
-            uid,
-            role: "student",
-            fullName: sdata.fullName || (emailLower ? emailLower.split("@")[0] : "Student"),
-            ...sdata,
-            ...(fullStudent || {})
-          });
+          if (sdata) {
+            addOrMergeStudent(sdata.uid || sdoc.id, sdata);
+          }
         }
       } catch (e) {
         console.warn("Firestore query /students error:", e);
@@ -59,24 +83,8 @@ export const trainerService = {
 
         for (const udoc of userSnap.docs) {
           const udata = udoc.data();
-          if (!udata) continue;
-
-          const emailLower = (udata.email || "").toLowerCase();
-          const role = (udata.role || "student").toLowerCase();
-
-          if (role === "trainer" || emailLower.includes("trainer") || emailLower.includes("admin")) continue;
-          if (udata.removed || role === "removed_student") continue;
-
-          const uid = udata.uid || udoc.id;
-          if (!studentMap.has(uid)) {
-            const fullStudent = await studentService.getStudent(uid).catch(() => null);
-            studentMap.set(uid, {
-              uid,
-              role: "student",
-              fullName: udata.fullName || (emailLower ? emailLower.split("@")[0] : "Student"),
-              ...udata,
-              ...(fullStudent || {})
-            });
+          if (udata) {
+            addOrMergeStudent(udata.uid || udoc.id, udata);
           }
         }
       } catch (e) {
@@ -84,33 +92,31 @@ export const trainerService = {
       }
     }
 
-    // 3. Merge Local Storage 'mg_users'
-    try {
-      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-      for (const u of Object.values(users)) {
-        if (!u) continue;
-        const emailLower = (u.email || "").toLowerCase();
-        const role = (u.role || "student").toLowerCase();
-
-        if (role === "trainer" || emailLower.includes("trainer") || emailLower.includes("admin")) continue;
-        if (u.removed || role === "removed_student") continue;
-
-        const uid = u.uid || emailLower;
-        if (!studentMap.has(uid)) {
-          const fullStudent = await studentService.getStudent(uid).catch(() => null);
-          studentMap.set(uid, {
-            ...u,
-            role: "student",
-            fullName: u.fullName || emailLower.split("@")[0],
-            ...(fullStudent || {})
-          });
+    // 3. Merge Local Storage 'mg_users' only when Firebase is not configured
+    if (!isFirebaseConfigured) {
+      try {
+        const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
+        for (const [key, u] of Object.entries(users)) {
+          if (u) {
+            addOrMergeStudent(u.uid || key, u);
+          }
         }
+      } catch (e) {
+        console.warn("Local storage merge students warning:", e);
       }
-    } catch (e) {
-      console.warn("Local storage merge students warning:", e);
     }
 
-    return Array.from(studentMap.values());
+    const studentList = Array.from(studentMap.values());
+    for (const student of studentList) {
+      if (student.uid) {
+        try {
+          const workouts = await dataService.getStudentWorkouts(student.uid).catch(() => []);
+          student.workouts = workouts;
+        } catch (e) {}
+      }
+    }
+
+    return studentList;
   },
 
   async getAllStudents(forceServer = false) {
@@ -119,9 +125,20 @@ export const trainerService = {
 
   // Active listener for trainer students
   subscribeToStudents(trainerId, callback) {
+    let cb = callback;
+    let tId = trainerId;
+
+    // Support single parameter call signature: subscribeToStudents(callback)
+    if (typeof trainerId === "function") {
+      cb = trainerId;
+      tId = null;
+    }
+
+    if (typeof cb !== "function") return () => {};
+
     // Immediate initial fetch
-    this.getStudentsForTrainer(trainerId)
-      .then(students => callback(students))
+    this.getStudentsForTrainer(tId)
+      .then(students => cb(students))
       .catch(err => console.error("Initial students fetch error:", err));
 
     if (!isFirebaseConfigured) return () => {};
@@ -130,20 +147,20 @@ export const trainerService = {
       const unsubUsers = onSnapshot(
         collection(db, "users"),
         async () => {
-          const updated = await this.getStudentsForTrainer(trainerId).catch(() => []);
-          callback(updated);
+          const updated = await this.getStudentsForTrainer(tId).catch(() => []);
+          cb(updated);
         },
         (err) => {
           console.warn("onSnapshot users warning:", err);
-          this.getStudentsForTrainer(trainerId).then(students => callback(students)).catch(() => {});
+          this.getStudentsForTrainer(tId).then(students => cb(students)).catch(() => {});
         }
       );
 
       const unsubStudents = onSnapshot(
         collection(db, "students"),
         async () => {
-          const updated = await this.getStudentsForTrainer(trainerId).catch(() => []);
-          callback(updated);
+          const updated = await this.getStudentsForTrainer(tId).catch(() => []);
+          cb(updated);
         },
         () => {}
       );
@@ -173,10 +190,12 @@ export const trainerService = {
           const uid = userDoc.id;
           await updateDoc(doc(db, "users", uid), {
             trainerId,
+            removed: false,
             updatedAt: serverTimestamp()
           }).catch(() => {});
           await setDoc(doc(db, "students", uid), {
             trainerId,
+            removed: false,
             updatedAt: serverTimestamp()
           }, { merge: true }).catch(() => {});
           return { id: uid, ...userDoc.data(), trainerId };
@@ -188,6 +207,7 @@ export const trainerService = {
             fullName: cleanEmail.split("@")[0],
             role: "student",
             trainerId,
+            removed: false,
             registrationCompleted: false,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
@@ -206,6 +226,7 @@ export const trainerService = {
     let targetKey = Object.keys(users).find(k => (users[k].email || "").toLowerCase() === cleanEmail);
     if (targetKey) {
       users[targetKey].trainerId = trainerId || "trainer_local";
+      users[targetKey].removed = false;
     } else {
       targetKey = "std_" + Date.now();
       users[targetKey] = {
@@ -214,6 +235,7 @@ export const trainerService = {
         fullName: cleanEmail.split("@")[0],
         role: "student",
         trainerId: trainerId || "trainer_local",
+        removed: false,
         registrationCompleted: false
       };
     }
@@ -221,18 +243,18 @@ export const trainerService = {
     return users[targetKey];
   },
 
-  // Remove student link (Unlink student from trainer without deleting user account)
+  // Remove student link (Unlink / hide student from trainer dashboard without deleting account)
   async removeStudentFromTrainer(studentId, trainerId) {
     if (!studentId) return;
 
     if (isFirebaseConfigured) {
-      await updateDoc(doc(db, "users", studentId), { trainerId: null }).catch(() => {});
-      await updateDoc(doc(db, "students", studentId), { trainerId: null }).catch(() => {});
+      await updateDoc(doc(db, "users", studentId), { removed: true, updatedAt: serverTimestamp() }).catch(() => {});
+      await setDoc(doc(db, "students", studentId), { removed: true, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
     }
 
     const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
     if (users[studentId]) {
-      users[studentId].trainerId = null;
+      users[studentId].removed = true;
       localStorage.setItem("mg_users", JSON.stringify(users));
     }
   }

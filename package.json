@@ -1,5 +1,5 @@
 {
-  "name": "njan-happy-ano",
+  "name": "smile",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -7,10 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "sync": "vite build && cap sync android"
+    "sync": "vite build && npx cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
+    "@capacitor/app": "^8.1.1",
     "@capacitor/cli": "^8.5.0",
     "@capacitor/core": "^8.5.0",
     "firebase": "^10.12.2",

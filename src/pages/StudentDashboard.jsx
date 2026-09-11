@@ -205,12 +205,16 @@ export const StudentDashboard = () => {
     // Load instantly from localStorage offline/fallback cache so no layout is blocked
     const cachedProfile = localStorage.getItem(`mg_profile_${currentUser.uid}`) || localStorage.getItem("mg_profile_student_seed");
     const cachedStreak = localStorage.getItem(`mg_streak_${currentUser.uid}`) || localStorage.getItem("mg_streak_student_seed");
-    const cachedWorkouts = localStorage.getItem(`mg_workouts_${currentUser.uid}`) || localStorage.getItem("mg_workouts");
+    const cachedWorkouts = localStorage.getItem(`mg_workouts_${currentUser.uid}`);
     const cachedHistory = localStorage.getItem(`mg_history_${currentUser.uid}`) || localStorage.getItem("mg_history_student_seed");
 
     if (cachedProfile) setProfile(JSON.parse(cachedProfile));
     if (cachedStreak) setStreak(JSON.parse(cachedStreak));
-    if (cachedWorkouts) setWorkouts(JSON.parse(cachedWorkouts));
+    if (cachedWorkouts) {
+      setWorkouts(JSON.parse(cachedWorkouts));
+    } else {
+      setWorkouts([]);
+    }
     if (cachedHistory) setHistory(JSON.parse(cachedHistory));
 
     // Show initial UI instantly
@@ -219,6 +223,15 @@ export const StudentDashboard = () => {
     // Call background refresh to stay synced
     refreshData();
   }, [currentUser]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    const containers = document.querySelectorAll(".app-main-content, .dashboard-main-container, .dashboard-root-layout, .standard-root-layout, main, section");
+    containers.forEach(el => { if (el) el.scrollTop = 0; });
+  }, [activeTab, selectedDetailWorkout]);
+
   const handleTabChange = (tabId) => {
     setSearchParams({ tab: tabId });
   };
@@ -248,56 +261,84 @@ export const StudentDashboard = () => {
     await dataService.saveStudentProfile(currentUser.uid, updated);
   };
 
-  const handleDetailSubmit = async (e) => {
-    e.preventDefault();
-    if (!selectedDetailWorkout) return;
-    const w = selectedDetailWorkout;
+  // Completion modal state ("How Did You Perform?")
+  const [completionModalWorkout, setCompletionModalWorkout] = useState(null);
+  const [completionDifficulty, setCompletionDifficulty] = useState("3");
+  const [completionPain, setCompletionPain] = useState(0);
+  const [completionEnergy, setCompletionEnergy] = useState(4);
+  const [completionComments, setCompletionComments] = useState("");
+  const [completionItemLogs, setCompletionItemLogs] = useState({});
 
-    // Item logs to update specific items target states:
-    const itemLogs = w.items.map(it => ({
-      exerciseId: it.exerciseId,
-      completedReps: parseInt(logReps / w.items.length) || it.repetitions || 10,
-      completedSets: parseInt(logSets / w.items.length) || it.sets || 2,
-      completedDuration: parseInt(logDuration / w.items.length) || it.duration || 5,
-      completedRounds: it.rounds || 0,
-      difficulty: logDifficulty >= 4 ? "Hard" : logDifficulty === 3 ? "Medium" : "Easy",
-      energyLevel: 4,
-      painLevel: 1,
-      comments: logNotes
-    }));
+  const handleOpenCompletionModal = (workout) => {
+    setCompletionModalWorkout(workout);
+    setCompletionDifficulty("3");
+    setCompletionPain(0);
+    setCompletionEnergy(4);
+    setCompletionComments("");
+
+    const initialLogs = {};
+    (workout.items || []).forEach(it => {
+      const key = it.exerciseId || it.id;
+      initialLogs[key] = {
+        completedSets: it.sets ?? 2,
+        completedReps: it.repetitions ?? 10,
+        completedRounds: it.rounds ?? 0,
+        completedDuration: it.duration ?? 5
+      };
+    });
+    setCompletionItemLogs(initialLogs);
+  };
+
+  const handleCompletionModalSubmit = async (e) => {
+    e.preventDefault();
+    if (!completionModalWorkout) return;
+    const w = completionModalWorkout;
+
+    const itemLogs = (w.items || []).map(it => {
+      const key = it.exerciseId || it.id;
+      const userLog = completionItemLogs[key] || {};
+      return {
+        exerciseId: key,
+        completedReps: parseInt(userLog.completedReps) || (it.repetitions || 10),
+        completedSets: parseInt(userLog.completedSets) || (it.sets || 2),
+        completedDuration: parseInt(userLog.completedDuration) || (it.duration || 5),
+        completedRounds: parseInt(userLog.completedRounds) || (it.rounds || 0),
+        difficulty: parseInt(completionDifficulty) >= 4 ? "Hard" : parseInt(completionDifficulty) === 3 ? "Medium" : "Easy",
+        energyLevel: parseInt(completionEnergy) || 4,
+        painLevel: parseInt(completionPain) || 0,
+        comments: completionComments
+      };
+    });
 
     try {
-      // 1. Mark completed inside workouts database status
       await dataService.logWorkoutCompletion(w.id, itemLogs, { completed: true, completionPercentage: 100 });
-      
-      // 2. Add complete log to workout_logs collection
+      await dataService.updateWorkout(w.id, {
+        completed: true,
+        skipped: false,
+        status: "completed",
+        completedAt: new Date().toISOString()
+      });
+
       await dataService.saveWorkoutLog({
         studentId: currentUser.uid,
-        studentName: currentUser.fullName,
+        studentName: currentUser.fullName || "Student",
         workoutId: w.id,
         workoutName: w.name,
-        repsPerformed: parseInt(logReps),
-        setsCompleted: parseInt(logSets),
-        actualDuration: parseInt(logDuration),
-        perceivedDifficulty: parseInt(logDifficulty),
-        notes: logNotes
+        repsPerformed: itemLogs.reduce((acc, i) => acc + (i.completedReps || 0), 0),
+        setsCompleted: itemLogs.reduce((acc, i) => acc + (i.completedSets || 0), 0),
+        actualDuration: itemLogs.reduce((acc, i) => acc + (i.completedDuration || 0), 0),
+        perceivedDifficulty: parseInt(completionDifficulty),
+        notes: completionComments
       });
 
       await updateHappiness(10, `Completed workout: ${w.name}`);
-
-      const wList = await dataService.getStudentWorkouts(currentUser.uid);
-      const todayTotal = wList.filter(w => w.dateAssigned === todayStr);
-      const todayCompleted = todayTotal.filter(w => w.completed);
-      if (todayTotal.length > 0 && todayTotal.length === todayCompleted.length) {
-        await updateHappiness(5, "Perfect Day! Completed all assigned workouts.");
-      }
-
-      alert("Workout marked completed! Happiness index increased (+10%).");
+      alert("🎉 Workout marked as Completed!");
+      setCompletionModalWorkout(null);
       setSelectedDetailWorkout(null);
       refreshData();
     } catch (err) {
-      console.error(err);
-      alert("Failed to save workout completion entries.");
+      console.error("Completion error:", err);
+      alert("Failed to submit workout completion.");
     }
   };
 
@@ -305,17 +346,47 @@ export const StudentDashboard = () => {
     const workoutToSkip = workouts.find(w => w.id === workoutId);
     if (!workoutToSkip) return;
 
-    if (!window.confirm(`Are you sure you want to skip "${workoutToSkip.name}"? This adjusts Happiness score downwards.`)) {
+    if (!window.confirm(`Are you sure you want to skip "${workoutToSkip.name}"?`)) {
       return;
     }
 
     try {
-      await dataService.logWorkoutCompletion(workoutId, [], { completed: false, completionPercentage: 0 });
+      await dataService.updateWorkout(workoutId, {
+        skipped: true,
+        status: "skipped",
+        completed: false,
+        updatedAt: new Date().toISOString()
+      });
       await updateHappiness(-10, `Skipped workout routine: ${workoutToSkip.name}`);
-      alert("Workout marked skipped. Happiness score reduced (-10%).");
+      alert("Workout marked as skipped.");
       refreshData();
     } catch (err) {
       console.error(err);
+      alert("Failed to update workout status.");
+    }
+  };
+
+  const handleRedoWorkout = async (workout) => {
+    if (window.confirm(`Would you like to redo this skipped workout "${workout.name}"?`)) {
+      const updatedWorkout = {
+        ...workout,
+        skipped: false,
+        status: "scheduled",
+        completed: false,
+        updatedAt: new Date().toISOString()
+      };
+      try {
+        await dataService.updateWorkout(workout.id, {
+          skipped: false,
+          status: "scheduled",
+          completed: false,
+          updatedAt: new Date().toISOString()
+        });
+        setSelectedDetailWorkout(updatedWorkout);
+        refreshData();
+      } catch (e) {
+        setSelectedDetailWorkout(updatedWorkout);
+      }
     }
   };
 
@@ -437,7 +508,7 @@ export const StudentDashboard = () => {
   };
 
   const hpMood = getMoodDetails(hpScore);
-  const todaysWorkouts = workouts.filter((w) => w.dateAssigned === todayStr);
+  const todaysWorkouts = workouts.filter((w) => !w.dateAssigned || w.dateAssigned === todayStr || w.dateAssigned.startsWith(todayStr));
   const completedCount = todaysWorkouts.filter(w => w.completed).length;
 
   const renderDashboardTab = () => {
@@ -621,112 +692,148 @@ export const StudentDashboard = () => {
 
             {todaysWorkouts.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {todaysWorkouts.map(w => (
-                  <div 
-                    key={w.id} 
-                    onClick={() => setSelectedDetailWorkout(w)}
-                    style={{ 
-                      display: "flex", 
-                      background: "#fcfdfc", 
-                      border: "1px solid #f1f5f9", 
-                      borderRadius: "16px", 
-                      padding: "20px", 
-                      alignItems: "center", 
-                      justifyContent: "space-between", 
-                      gap: "16px", 
-                      flexWrap: "wrap",
-                      cursor: "pointer",
-                      transition: "all 0.2s ease"
-                    }}
-                  >
-                    <div style={{ flex: 1, minWidth: "200px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                        <span style={{ display: "inline-flex", background: "#e2f1e7", padding: "8px", borderRadius: "8px" }}>
-                          <Dumbbell size={18} style={{ color: "#143e23" }} />
-                        </span>
-                        <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#143e23", margin: 0 }}>
-                          {w.name}
-                        </h4>
-                      </div>
-                      
-                      <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 0 12px" }}>
-                        {w.description || "Assigned wellness routine."}
-                      </p>
+                {todaysWorkouts.map(w => {
+                  const isCompleted = w.completed || w.status === "completed";
+                  const isSkipped = !isCompleted && (w.skipped || w.status === "skipped");
 
-                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem", color: "#143e23", fontWeight: 700 }}>
-                        <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
-                          🧘 {w.items?.length || 0} Poses
-                        </span>
-                        <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
-                          ⏱ {w.items?.reduce((s, c) => s + (parseInt(c.duration) || 5), 0)} Mins
-                        </span>
-                        <span style={{ background: w.completed ? "#C8E6C9" : "#FFF9C4", color: w.completed ? "#1B5E20" : "#F57F17", padding: "4px 10px", borderRadius: "15px" }}>
-                          {w.completed ? "✓ Routine Completed" : "Scheduled"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                      {!w.completed ? (
-                        <>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedDetailWorkout(w);
-                            }}
-                            className="btn-primary"
-                            style={{ background: "#143e23", padding: "8px 18px", fontSize: "0.82rem", height: "38px" }}
-                          >
-                            Start
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSkipWorkout(w.id);
-                            }}
-                            style={{
-                              background: "transparent",
-                              border: "1.5px solid #FFCDD2",
-                              color: "#D32F2F",
-                              borderRadius: "40px",
-                              padding: "8px 14px",
-                              fontSize: "0.82rem",
-                              cursor: "pointer",
-                              height: "38px"
-                            }}
-                          >
-                            Skip
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveFeedbackWorkout(w);
-                            }}
-                            style={{
-                              background: "#e2f1e7",
-                              border: "1.5px solid #EEF2EC",
-                              color: "#143e23",
-                              borderRadius: "40px",
-                              padding: "8px 14px",
-                              fontSize: "0.82rem",
-                              cursor: "pointer",
-                              height: "38px"
-                            }}
-                          >
-                            Feedback
-                          </button>
-                        </>
-                      ) : (
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#2E7D32", fontWeight: "bold", fontSize: "0.9rem" }}>
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2.5">
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                          ✓ Routine Completed
+                  return (
+                    <div 
+                      key={w.id} 
+                      onClick={() => {
+                        if (isSkipped) handleRedoWorkout(w);
+                        else setSelectedDetailWorkout(w);
+                      }}
+                      style={{ 
+                        display: "flex", 
+                        background: "#fcfdfc", 
+                        border: "1px solid #f1f5f9", 
+                        borderRadius: "16px", 
+                        padding: "20px", 
+                        alignItems: "center", 
+                        justifyContent: "space-between", 
+                        gap: "16px", 
+                        flexWrap: "wrap",
+                        cursor: "pointer",
+                        transition: "all 0.2s ease"
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: "200px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          <span style={{ display: "inline-flex", background: "#e2f1e7", padding: "8px", borderRadius: "8px" }}>
+                            <Dumbbell size={18} style={{ color: "#143e23" }} />
+                          </span>
+                          <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#143e23", margin: 0 }}>
+                            {w.name}
+                          </h4>
                         </div>
-                      )}
+                        
+                        <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 0 12px" }}>
+                          {w.description || "Assigned wellness routine."}
+                        </p>
+
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem", color: "#143e23", fontWeight: 700 }}>
+                          <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
+                            🧘 {w.items?.length || 1} Poses
+                          </span>
+                          <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
+                            ⏱ {w.items?.reduce((s, c) => s + (parseInt(c.duration) || 5), 0) || 5} Mins
+                          </span>
+                          <span style={{ 
+                            background: isCompleted ? "#C8E6C9" : isSkipped ? "#FFEBEE" : "#FFF3E0", 
+                            color: isCompleted ? "#1B5E20" : isSkipped ? "#C62828" : "#E65100", 
+                            padding: "4px 10px", 
+                            borderRadius: "15px",
+                            fontWeight: "800" 
+                          }}>
+                            {isCompleted ? "Completed" : isSkipped ? "Skipped Workout" : "Scheduled"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                        {isCompleted ? (
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#2E7D32", fontWeight: "bold", fontSize: "0.9rem", background: "#e8f5e9", padding: "6px 14px", borderRadius: "20px" }}>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2.5">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            ✓ Routine Completed
+                          </div>
+                        ) : isSkipped ? (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRedoWorkout(w);
+                            }}
+                            style={{
+                              background: "#FFF3E0",
+                              border: "1.5px solid #FFE0B2",
+                              color: "#E65100",
+                              borderRadius: "40px",
+                              padding: "8px 16px",
+                              fontSize: "0.82rem",
+                              fontWeight: "700",
+                              cursor: "pointer",
+                              height: "38px"
+                            }}
+                          >
+                            Redo Workout
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedDetailWorkout(w);
+                              }}
+                              className="btn-primary"
+                              style={{ background: "#143e23", padding: "8px 18px", fontSize: "0.82rem", height: "38px", borderRadius: "40px" }}
+                            >
+                              Start
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSkipWorkout(w.id);
+                              }}
+                              style={{
+                                background: "transparent",
+                                border: "1.5px solid #FFCDD2",
+                                color: "#D32F2F",
+                                borderRadius: "40px",
+                                padding: "8px 14px",
+                                fontSize: "0.82rem",
+                                fontWeight: "600",
+                                cursor: "pointer",
+                                height: "38px"
+                              }}
+                            >
+                              Skip
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenCompletionModal(w);
+                              }}
+                              style={{
+                                background: "#e2f1e7",
+                                border: "1.5px solid #EEF2EC",
+                                color: "#143e23",
+                                borderRadius: "40px",
+                                padding: "8px 14px",
+                                fontSize: "0.82rem",
+                                fontWeight: "700",
+                                cursor: "pointer",
+                                height: "38px"
+                              }}
+                            >
+                              Mark as Completed
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="empty-schedule-box" style={{ background: "#fcfdfc", border: "1px solid #f1f5f9", borderRadius: "16px", padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -1297,6 +1404,24 @@ export const StudentDashboard = () => {
                       </p>
                     </div>
 
+                    {/* How to Perform / Step-by-Step Guide */}
+                    {(kbData.instructions || item.instructions || item.steps) && (
+                      <div style={{ background: "#f0fdf4", padding: "10px 12px", borderRadius: "8px", borderLeft: "3.5px solid #143e23" }}>
+                        <strong style={{ display: "block", fontSize: "0.8rem", color: "#143e23", textTransform: "uppercase", marginBottom: "4px" }}>📋 How to Perform / Step-by-Step Guide:</strong>
+                        <div style={{ fontSize: "0.78rem", color: "#334155" }}>
+                          {Array.isArray(kbData.instructions || item.instructions || item.steps) ? (
+                            <ol style={{ margin: 0, paddingLeft: "18px", lineHeight: "1.5" }}>
+                              {(kbData.instructions || item.instructions || item.steps).map((step, sIdx) => (
+                                <li key={sIdx} style={{ marginBottom: "3px" }}>{step}</li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <p style={{ margin: 0, lineHeight: "1.4" }}>{kbData.instructions || item.instructions || item.steps}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Breathing Instructions */}
                     {(kbData.breathingPattern || item.breathingInstructions) && (
                       <div style={{ background: "#f0f7f4", padding: "10px", borderRadius: "8px", borderLeft: "3.5px solid #10b981" }}>
@@ -1375,92 +1500,234 @@ export const StudentDashboard = () => {
               })}
             </div>
 
-            {/* Interactive Completion Metrics Form */}
-            <form onSubmit={handleDetailSubmit} style={{ borderTop: "1.5px solid #EEF2EC", paddingTop: "20px" }}>
-              <h4 style={{ fontSize: "0.95rem", fontWeight: "700", color: "#143e23", margin: "0 0 16px 0" }}>
-                Log Completion Metrics:
-              </h4>
+            {/* Workout Details Action Footer */}
+            <div style={{ display: "flex", gap: "12px", borderTop: "1.5px solid #EEF2EC", paddingTop: "20px", marginTop: "10px" }}>
+              <button 
+                type="button" 
+                onClick={() => setSelectedDetailWorkout(null)} 
+                className="btn-secondary" 
+                style={{ flex: 1, padding: "12px", borderRadius: "30px" }}
+              >
+                Close
+              </button>
+              <button 
+                type="button" 
+                onClick={() => {
+                  const w = selectedDetailWorkout;
+                  setSelectedDetailWorkout(null);
+                  handleOpenCompletionModal(w);
+                }} 
+                className="btn-primary" 
+                style={{ flex: 2, padding: "12px", background: "#143e23", borderRadius: "30px", fontSize: "0.95rem", fontWeight: "bold" }}
+              >
+                Mark as Completed ✔
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ fontSize: "0.82rem" }}>Reps Performed</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={logReps}
-                    onChange={e => setLogReps(parseInt(e.target.value) || 0)}
-                    className="form-input"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" style={{ fontSize: "0.82rem" }}>Sets Completed</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={logSets}
-                    onChange={e => setLogSets(parseInt(e.target.value) || 0)}
-                    className="form-input"
-                  />
-                </div>
+      {/* "How Did You Perform?" Completion Form Modal */}
+      {completionModalWorkout && (
+        <div className="modal-overlay" onClick={() => setCompletionModalWorkout(null)}>
+          <div className="modal-content animate-fade-in" style={{ maxWidth: "520px", padding: "30px", borderRadius: "20px" }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1.5px solid #EEF2EC", paddingBottom: "12px", marginBottom: "20px" }}>
+              <div>
+                <h3 style={{ fontSize: "1.35rem", margin: 0, color: "#143e23", fontWeight: 800 }}>
+                  How Did You Perform?
+                </h3>
+                <p style={{ color: "#64748b", fontSize: "0.82rem", margin: "4px 0 0" }}>
+                  Record your feedback and intensity for <strong>{completionModalWorkout.name}</strong>.
+                </p>
               </div>
+              <button onClick={() => setCompletionModalWorkout(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}>
+                <X size={20} />
+              </button>
+            </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-                <div className="form-group">
-                  <label className="form-label" style={{ fontSize: "0.82rem" }}>Actual Duration (Mins)</label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={logDuration}
-                    onChange={e => setLogDuration(parseInt(e.target.value) || 1)}
-                    className="form-input"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" style={{ fontSize: "0.82rem" }}>Perceived Difficulty (1-5)</label>
-                  <select
-                    value={logDifficulty}
-                    onChange={e => setLogDifficulty(parseInt(e.target.value))}
-                    className="form-input"
-                  >
-                    <option value="1">1 - Extremely Easy 🥱</option>
-                    <option value="2">2 - Comfortable 😊</option>
-                    <option value="3">3 - Moderate Challenge 🧘</option>
-                    <option value="4">4 - Very Challenge 🔥</option>
-                    <option value="5">5 - Maximum Effort 🥵</option>
-                  </select>
-                </div>
-              </div>
+            <form onSubmit={handleCompletionModalSubmit} style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+              {/* Dynamic Exercise Targets & Performed Records */}
+              {(completionModalWorkout.items || []).length > 0 && (
+                <div style={{ background: "#F8FAF8", padding: "16px", borderRadius: "14px", border: "1px solid #E2E8F0" }}>
+                  <h4 style={{ margin: "0 0 12px 0", fontSize: "0.92rem", color: "#143e23", fontWeight: 700 }}>
+                    🎯 Record Actual Performance
+                  </h4>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    {(completionModalWorkout.items || []).map((it, idx) => {
+                      const key = it.exerciseId || it.id || idx;
+                      const currentLog = completionItemLogs[key] || {
+                        completedSets: it.sets || 2,
+                        completedReps: it.repetitions || 10,
+                        completedRounds: it.rounds || 0,
+                        completedDuration: it.duration || 5
+                      };
 
-              <div className="form-group" style={{ marginBottom: "20px" }}>
-                <label className="form-label" style={{ fontSize: "0.82rem" }}>Optional Notes / Feelings</label>
-                <textarea
-                  value={logNotes}
-                  onChange={e => setLogNotes(e.target.value)}
-                  className="form-input"
-                  rows="3"
-                  placeholder="How did you feel? Note any muscle soreness, modifications made..."
-                  style={{ resize: "none" }}
+                      return (
+                        <div key={key} style={{ background: "#FFFFFF", padding: "12px", borderRadius: "10px", border: "1px solid #EEF2EC" }}>
+                          <div style={{ fontWeight: "700", fontSize: "0.85rem", color: "#1E293B", marginBottom: "8px" }}>
+                            {it.name}
+                          </div>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: "10px" }}>
+                            {(it.sets > 0 || !it.measurementType || it.measurementType === "reps") && (
+                              <div>
+                                <label style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748B", display: "block", marginBottom: "4px" }}>
+                                  Sets (Target: {it.sets || 2})
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={currentLog.completedSets}
+                                  onChange={(e) => setCompletionItemLogs(prev => ({
+                                    ...prev,
+                                    [key]: { ...prev[key], completedSets: parseInt(e.target.value) || 0 }
+                                  }))}
+                                  className="form-input"
+                                  style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+                                />
+                              </div>
+                            )}
+
+                            {(it.repetitions > 0 || !it.measurementType || it.measurementType === "reps") && (
+                              <div>
+                                <label style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748B", display: "block", marginBottom: "4px" }}>
+                                  Reps (Target: {it.repetitions || 10})
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={currentLog.completedReps}
+                                  onChange={(e) => setCompletionItemLogs(prev => ({
+                                    ...prev,
+                                    [key]: { ...prev[key], completedReps: parseInt(e.target.value) || 0 }
+                                  }))}
+                                  className="form-input"
+                                  style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+                                />
+                              </div>
+                            )}
+
+                            {it.rounds > 0 && (
+                              <div>
+                                <label style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748B", display: "block", marginBottom: "4px" }}>
+                                  Rounds (Target: {it.rounds})
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={currentLog.completedRounds}
+                                  onChange={(e) => setCompletionItemLogs(prev => ({
+                                    ...prev,
+                                    [key]: { ...prev[key], completedRounds: parseInt(e.target.value) || 0 }
+                                  }))}
+                                  className="form-input"
+                                  style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+                                />
+                              </div>
+                            )}
+
+                            {it.duration > 0 && (
+                              <div>
+                                <label style={{ fontSize: "0.75rem", fontWeight: 600, color: "#64748B", display: "block", marginBottom: "4px" }}>
+                                  Mins (Target: {it.duration}m)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  value={currentLog.completedDuration}
+                                  onChange={(e) => setCompletionItemLogs(prev => ({
+                                    ...prev,
+                                    [key]: { ...prev[key], completedDuration: parseInt(e.target.value) || 0 }
+                                  }))}
+                                  className="form-input"
+                                  style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="form-label" style={{ fontWeight: "700", display: "flex", justifyContent: "space-between" }}>
+                  <span>Perceived Difficulty Rating:</span>
+                  <span style={{ color: "#143e23" }}>
+                    {completionDifficulty === "1" && "Very Easy 🥱"}
+                    {completionDifficulty === "2" && "Easy 😊"}
+                    {completionDifficulty === "3" && "Moderate 🧘"}
+                    {completionDifficulty === "4" && "Challenging 🔥"}
+                    {completionDifficulty === "5" && "Very Hard ⚡"}
+                  </span>
+                </label>
+                <input
+                  type="range"
+                  min="1"
+                  max="5"
+                  value={completionDifficulty}
+                  onChange={(e) => setCompletionDifficulty(e.target.value)}
+                  style={{ width: "100%", accentColor: "#143e23", margin: "8px 0" }}
                 />
               </div>
 
-              <div style={{ display: "flex", gap: "12px" }}>
-                <button 
-                  type="button" 
-                  onClick={() => setSelectedDetailWorkout(null)} 
-                  className="btn-secondary" 
-                  style={{ flex: 1, padding: "10px" }}
-                >
+              <div>
+                <label className="form-label" style={{ fontWeight: "700", display: "flex", justifyContent: "space-between" }}>
+                  <span>Discomfort / Pain Scale (0-10):</span>
+                  <span style={{ color: completionPain > 5 ? "#C62828" : "#143e23" }}>
+                    {completionPain === 0 ? "No pain 👌" : `Level ${completionPain}`}
+                  </span>
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="10"
+                  value={completionPain}
+                  onChange={(e) => setCompletionPain(parseInt(e.target.value))}
+                  style={{ width: "100%", accentColor: "#143e23", margin: "8px 0" }}
+                />
+              </div>
+
+              <div>
+                <label className="form-label" style={{ fontWeight: "700", display: "flex", justifyContent: "space-between" }}>
+                  <span>Energy level after practice (1-5):</span>
+                  <span style={{ color: "#143e23" }}>
+                    {completionEnergy === 1 && "Exhausted 💤"}
+                    {completionEnergy === 2 && "Tired"}
+                    {completionEnergy === 3 && "Balanced"}
+                    {completionEnergy === 4 && "Refreshed"}
+                    {completionEnergy === 5 && "Vibrant & Energized 🌟"}
+                  </span>
+                </label>
+                <input
+                  type="range"
+                  min="1"
+                  max="5"
+                  value={completionEnergy}
+                  onChange={(e) => setCompletionEnergy(parseInt(e.target.value))}
+                  style={{ width: "100%", accentColor: "#143e23", margin: "8px 0" }}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label" style={{ fontWeight: "700" }}>Reflections / Insights (Optional Notes)</label>
+                <textarea
+                  value={completionComments}
+                  onChange={(e) => setCompletionComments(e.target.value)}
+                  placeholder="How did you feel during or after practice? Any notes for your trainer..."
+                  rows={3}
+                  className="form-input"
+                  style={{ resize: "none", padding: "10px" }}
+                />
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
+                <button type="button" onClick={() => setCompletionModalWorkout(null)} className="btn-secondary" style={{ flex: 1, padding: "12px", borderRadius: "30px" }}>
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
-                  className="btn-primary" 
-                  style={{ flex: 1, padding: "10px", background: "#143e23" }}
-                >
-                  ✔ Submit Completion & Log
+                <button type="submit" className="btn-primary" style={{ flex: 1, padding: "12px", background: "#143e23", borderRadius: "30px", fontWeight: "bold" }}>
+                  Submit & Complete Routine
                 </button>
               </div>
             </form>
