@@ -7,8 +7,8 @@ export const SvgLogo = ({ size = 60, showText = true, className = "" }) => {
       style={{ 
         display: "inline-flex", 
         alignItems: "center", 
-        gap: "var(--logo-gap, 18px)", 
-        marginLeft: "var(--logo-margin-left, -25px)",
+        gap: "var(--logo-gap, 10px)", 
+        marginLeft: "var(--logo-margin-left, 0px)",
         transition: "all 0.4s cubic-bezier(0.16, 1, 0.3, 1)"
       }}
     >
@@ -22,8 +22,8 @@ export const SvgLogo = ({ size = 60, showText = true, className = "" }) => {
           objectFit: "cover",
           filter: "drop-shadow(0 4px 10px rgba(12, 11, 11, 0.12))",
           border: "2px solid var(--border-color, #E2ECE3)",
-          width: "var(--logo-img-size, 126px)",
-          height: "var(--logo-img-size, 126px)",
+          width: "var(--logo-img-size, clamp(44px, 10vw, 64px))",
+          height: "var(--logo-img-size, clamp(44px, 10vw, 64px))",
           transition: "all 0.4s cubic-bezier(0.16, 1, 0.3, 1)"
         }}
       />
@@ -32,7 +32,7 @@ export const SvgLogo = ({ size = 60, showText = true, className = "" }) => {
           <h2
             className="logo-text"
             style={{
-              fontSize: "var(--logo-title-size, 3.0rem)",
+              fontSize: "var(--logo-title-size, clamp(1.5rem, 5vw, 2.0rem))",
               lineHeight: "var(--logo-line-height, 1.15)",
               margin: 0,
               fontWeight: 805,
@@ -48,7 +48,7 @@ export const SvgLogo = ({ size = 60, showText = true, className = "" }) => {
           <span 
             className="logo-sub"
             style={{ 
-              fontSize: "var(--logo-sub-size, 1.2rem)", 
+              fontSize: "var(--logo-sub-size, clamp(0.75rem, 2.5vw, 0.95rem))", 
               color: "rgba(234, 148, 10, 0.94)", 
               letterSpacing: "1.2px", 
               marginTop: "3px", 

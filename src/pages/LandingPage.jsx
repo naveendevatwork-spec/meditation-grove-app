@@ -205,7 +205,7 @@ const heroStyles = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  padding: "85px 20px",
+  padding: "clamp(55px, 8vw, 85px) 16px",
   backgroundImage: "url('https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=1600&q=80')",
   backgroundSize: "cover",
   backgroundPosition: "center",
@@ -235,9 +235,10 @@ const badgeStyle = {
   background: "rgba(255, 255, 255, 0.2)",
   backdropFilter: "blur(5px)",
   display: "inline-block",
-  padding: "6px 14px",
+  padding: "4px 12px",
   borderRadius: "20px",
-  fontSize: "0.85rem",
+  fontSize: "clamp(0.75rem, 3vw, 0.85rem)",
+  whiteSpace: "nowrap",
   fontWeight: 600,
   letterSpacing: "0.5px",
   marginBottom: "20px",
@@ -245,7 +246,7 @@ const badgeStyle = {
 };
 
 const heroTitle = {
-  fontSize: "3.5rem",
+  fontSize: "clamp(2rem, 8vw, 3.5rem)",
   fontFamily: "'Playfair Display', serif",
   lineHeight: "1.15",
   color: "#FFFFFF",
@@ -253,7 +254,7 @@ const heroTitle = {
 };
 
 const heroSub = {
-  fontSize: "1.15rem",
+  fontSize: "clamp(0.95rem, 3.2vw, 1.15rem)",
   lineHeight: "1.7",
   color: "#E8F5E9",
   marginBottom: "35px",

@@ -20,6 +20,12 @@
   --radius-lg: 24px;
 }
 
+@media (max-width: 480px) {
+  html {
+    font-size: clamp(13.5px, 3.88vw, 16px);
+  }
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -270,7 +276,14 @@ main {
 
 @media (max-width: 768px) {
   main {
-    padding-top: 100px;
+    padding-top: 75px;
+  }
+  .site-header {
+    padding: 0.6rem 1rem;
+    --logo-img-size: 44px;
+    --logo-title-size: 1.5rem;
+    --logo-sub-size: 0.82rem;
+    --logo-gap: 8px;
   }
 }
 

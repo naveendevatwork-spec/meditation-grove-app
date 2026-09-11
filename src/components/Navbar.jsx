@@ -183,17 +183,17 @@ export const Navbar = () => {
                 src="/logo.jpg"
                 alt="Smile"
                 style={{
-                  width: "60px",
-                  height: "60px",
+                  width: "clamp(44px, 8vw, 60px)",
+                  height: "clamp(44px, 8vw, 60px)",
                   borderRadius: "50%",
                   objectFit: "cover"
                 }}
               />
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <h1 style={{ fontSize: "29px", fontWeight: "700", color: "rgba(15, 122, 38, 1)", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                <h1 style={{ fontSize: "clamp(1.5rem, 5vw, 29px)", fontWeight: "700", color: "rgba(15, 122, 38, 1)", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
                   Smile
                 </h1>
-                <span style={{ fontSize: "13px", fontWeight: "600", color: "#c07a21", textTransform: "none", letterSpacing: "0.5px", margin: 0 }}>
+                <span style={{ fontSize: "clamp(0.72rem, 2.5vw, 13px)", fontWeight: "600", color: "#c07a21", textTransform: "none", letterSpacing: "0.5px", margin: 0 }}>
                   By The Meditation Grove
                 </span>
               </div>
@@ -266,10 +266,10 @@ export const Navbar = () => {
 
             <Link to="/dashboard" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "10px" }}>
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <h1 style={{ fontSize: "22px", fontWeight: "700", color: "#143e23", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                <h1 style={{ fontSize: "clamp(1.2rem, 4.5vw, 22px)", fontWeight: "700", color: "#143e23", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
                   Smile
                 </h1>
-                <span style={{ fontSize: "11px", fontWeight: "600", color: "#c07a21", letterSpacing: "0.3px", margin: 0 }}>
+                <span style={{ fontSize: "clamp(0.68rem, 2.5vw, 11px)", fontWeight: "600", color: "#c07a21", letterSpacing: "0.3px", margin: 0 }}>
                   By The Meditation Grove
                 </span>
               </div>
