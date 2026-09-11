@@ -14,7 +14,7 @@ export const LandingPage = () => {
         <div style={heroOverlay}></div>
         <div style={heroContent}>
           <div style={badgeStyle}>🧘 Powered by The Meditation Grove</div>
-          <h1 style={heroTitle}>Transform Your Body,<br/>Mind & Soul</h1>
+          <h1 style={heroTitle}>Transform<br/>Your Body,<br/>Mind & Soul</h1>
           <p style={heroSub}>
             Welcome to <strong>Smile</strong>, your personalized yoga, meditation, and 
             yoga therapy companion. Discover balance, build energy, and cultivate steady peace.

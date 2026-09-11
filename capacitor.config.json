@@ -1,5 +1,11 @@
 {
   "appId": "com.meditationgrove.njanhappyano",
   "appName": "Smile",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#FFFFFF"
+    }
+  }
 }

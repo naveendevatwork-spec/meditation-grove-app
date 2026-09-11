@@ -32,7 +32,7 @@ export const SvgLogo = ({ size = 60, showText = true, className = "" }) => {
           <h2
             className="logo-text"
             style={{
-              fontSize: "var(--logo-title-size, clamp(1.5rem, 5vw, 2.0rem))",
+              fontSize: "var(--logo-title-size, clamp(1.65rem, 5.5vw, 2.2rem))",
               lineHeight: "var(--logo-line-height, 1.15)",
               margin: 0,
               fontWeight: 805,
@@ -48,7 +48,7 @@ export const SvgLogo = ({ size = 60, showText = true, className = "" }) => {
           <span 
             className="logo-sub"
             style={{ 
-              fontSize: "var(--logo-sub-size, clamp(0.75rem, 2.5vw, 0.95rem))", 
+              fontSize: "var(--logo-sub-size, clamp(0.825rem, 2.75vw, 1.05rem))", 
               color: "rgba(234, 148, 10, 0.94)", 
               letterSpacing: "1.2px", 
               marginTop: "3px", 

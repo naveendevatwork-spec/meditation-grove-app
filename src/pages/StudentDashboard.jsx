@@ -238,8 +238,8 @@ export const StudentDashboard = () => {
 
   const updateHappiness = async (change, eventName) => {
     if (!profile) return;
-    const currentScore = profile.happinessIndex || 80;
-    const nextScore = Math.max(0, Math.min(100, currentScore + change));
+    const currentScore = profile.happinessIndex !== undefined ? profile.happinessIndex : 80;
+    const nextScore = Math.max(0, Math.min(100, Math.round((currentScore + change) * 10) / 10));
     
     const entryDate = new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit" });
     const logDate = new Date().toISOString().split("T")[0];
@@ -255,9 +255,12 @@ export const StudentDashboard = () => {
       ...profile,
       happinessIndex: nextScore,
       happinessHistory: newHistory,
-      happinessHistoryLogs: newLogs
+      happinessHistoryLogs: newLogs,
+      lastActiveDate: logDate
     };
 
+    setProfile(updated);
+    localStorage.setItem(`mg_profile_${currentUser.uid}`, JSON.stringify(updated));
     await dataService.saveStudentProfile(currentUser.uid, updated);
   };
 
@@ -331,8 +334,31 @@ export const StudentDashboard = () => {
         notes: completionComments
       });
 
-      await updateHappiness(10, `Completed workout: ${w.name}`);
-      alert("🎉 Workout marked as Completed!");
+      // Point rewards: +1 completed workout, +1 perfect routine if all done, +3 if 2 consecutive days, +1 streak bonus
+      let pts = 1;
+      let details = [`Completed workout: ${w.name}`];
+
+      const remainingToday = todaysWorkouts.filter(item => item.id !== w.id && (!item.completed && item.status !== "completed"));
+      if (remainingToday.length === 0) {
+        pts += 1;
+        details.push("Perfect routine (+1 pt)");
+      }
+
+      const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split("T")[0];
+      const historyLogs = profile?.happinessHistoryLogs || [];
+      const completedYesterday = historyLogs.some(l => l.date === yesterdayStr && (l.event.includes("Completed workout") || l.event.includes("routine")));
+      if (completedYesterday) {
+        pts += 3;
+        details.push("2 consecutive days full routine (+3 pts)");
+      }
+
+      if (streak.currentStreak > 1) {
+        pts += 1;
+        details.push("Streak bonus (+1 pt)");
+      }
+
+      await updateHappiness(pts, details.join(" | "));
+      alert(`🎉 Workout marked as Completed! (+${pts} pts)`);
       setCompletionModalWorkout(null);
       setSelectedDetailWorkout(null);
       refreshData();
@@ -357,8 +383,8 @@ export const StudentDashboard = () => {
         completed: false,
         updatedAt: new Date().toISOString()
       });
-      await updateHappiness(-10, `Skipped workout routine: ${workoutToSkip.name}`);
-      alert("Workout marked as skipped.");
+      await updateHappiness(-5, `Skipped workout routine: ${workoutToSkip.name}`);
+      alert("Workout marked as skipped (-5 pts).");
       refreshData();
     } catch (err) {
       console.error(err);
@@ -406,7 +432,8 @@ export const StudentDashboard = () => {
         timestamp: new Date().toISOString()
       });
 
-      alert("Workout difficulty reported successfully to your trainer!");
+      await updateHappiness(1, `Logged wellness feedback: ${w.name}`);
+      alert("Workout difficulty reported successfully to your trainer! (+1 pt)");
       setActiveFeedbackWorkout(null);
       setFeedbackComments("");
       refreshData();
@@ -466,8 +493,14 @@ export const StudentDashboard = () => {
     };
 
     await dataService.saveStudentProfile(currentUser.uid, updated);
-    await updateHappiness(8, `Practiced local meditation: ${minutes} Mins`);
-    alert(`Great checkin! You completed ${minutes} min meditation. Score increased (+8%).`);
+    let medPts = 1;
+    let medLog = `Practiced meditation: ${minutes} Mins (+1 pt)`;
+    if (streak.currentStreak > 1) {
+      medPts += 1;
+      medLog += " | Streak bonus (+1 pt)";
+    }
+    await updateHappiness(medPts, medLog);
+    alert(`Great checkin! You completed ${minutes} min meditation. Score updated (+${medPts} pts).`);
     
     setShowMeditationTimer(false);
     clearInterval(meditationTicker);
@@ -475,11 +508,13 @@ export const StudentDashboard = () => {
     refreshData();
   };
 
-  const stopMeditationSession = () => {
+  const stopMeditationSession = async () => {
     if (confirm("Stop early? Progress minutes won't log.")) {
       setShowMeditationTimer(false);
       clearInterval(meditationTicker);
       setMeditationTicker(null);
+      await updateHappiness(-2, "Skipped meditation session (-2 pts)");
+      refreshData();
     }
   };
 
@@ -604,7 +639,7 @@ export const StudentDashboard = () => {
               {/* Metrics Area */}
               <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
                 <span style={{ fontSize: "13px", fontWeight: "700", color: "#143e23", display: "flex", alignItems: "center", gap: "4px" }}>
-                  Happiness Index 🌿
+                  Happiness Score 🌿
                 </span>
                 
                 <div style={{ fontSize: "38px", fontWeight: "800", color: "#143e23", lineHeight: "1.1", margin: "4px 0" }}>

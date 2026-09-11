@@ -151,7 +151,7 @@ export const Navbar = () => {
     { id: "dashboard", label: "Dashboard", icon: <Home size={20} /> },
     { id: "workouts", label: "Workouts", icon: <Dumbbell size={20} /> },
     { id: "progress", label: "Progress", icon: <TrendingUp size={20} /> },
-    { id: "happiness", label: "Happiness Index", icon: <Heart size={20} /> },
+    { id: "happiness", label: "Happiness Score", icon: <Heart size={20} /> },
     { id: "calendar", label: "Calendar", icon: <Calendar size={20} /> },
     { id: "biometrics", label: "Biometrics", icon: <Activity size={20} /> },
     { id: "achievements", label: "Achievements", icon: <Trophy size={20} /> },
@@ -190,10 +190,10 @@ export const Navbar = () => {
                 }}
               />
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <h1 style={{ fontSize: "clamp(1.5rem, 5vw, 29px)", fontWeight: "700", color: "rgba(15, 122, 38, 1)", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                <h1 style={{ fontSize: "clamp(1.65rem, 5.5vw, 32px)", fontWeight: "700", color: "rgba(15, 122, 38, 1)", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
                   Smile
                 </h1>
-                <span style={{ fontSize: "clamp(0.72rem, 2.5vw, 13px)", fontWeight: "600", color: "#c07a21", textTransform: "none", letterSpacing: "0.5px", margin: 0 }}>
+                <span style={{ fontSize: "clamp(0.8rem, 2.75vw, 14.5px)", fontWeight: "600", color: "#c07a21", textTransform: "none", letterSpacing: "0.5px", margin: 0 }}>
                   By The Meditation Grove
                 </span>
               </div>
@@ -266,10 +266,10 @@ export const Navbar = () => {
 
             <Link to="/dashboard" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "10px" }}>
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <h1 style={{ fontSize: "clamp(1.2rem, 4.5vw, 22px)", fontWeight: "700", color: "#143e23", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                <h1 style={{ fontSize: "clamp(1.32rem, 5vw, 24px)", fontWeight: "700", color: "#143e23", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
                   Smile
                 </h1>
-                <span style={{ fontSize: "clamp(0.68rem, 2.5vw, 11px)", fontWeight: "600", color: "#c07a21", letterSpacing: "0.3px", margin: 0 }}>
+                <span style={{ fontSize: "clamp(0.75rem, 2.75vw, 12px)", fontWeight: "600", color: "#c07a21", letterSpacing: "0.3px", margin: 0 }}>
                   By The Meditation Grove
                 </span>
               </div>
@@ -339,10 +339,10 @@ export const Navbar = () => {
                       style={{ width: "46px", height: "46px", borderRadius: "50%", objectFit: "cover", border: "1.5px solid #e2f1e7" }}
                     />
                     <div style={{ display: "flex", flexDirection: "column" }}>
-                      <h2 style={{ fontSize: "20px", fontWeight: "700", color: "#143e23", margin: 0, lineHeight: 1.1, fontFamily: "'Playfair Display', serif" }}>
+                      <h2 style={{ fontSize: "22px", fontWeight: "700", color: "#143e23", margin: 0, lineHeight: 1.1, fontFamily: "'Playfair Display', serif" }}>
                         Smile
                       </h2>
-                      <span style={{ fontSize: "10.5px", fontWeight: "600", color: "#c07a21", margin: 0 }}>
+                      <span style={{ fontSize: "11.5px", fontWeight: "600", color: "#c07a21", margin: 0 }}>
                         By The Meditation Grove
                       </span>
                     </div>

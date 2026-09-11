@@ -102,7 +102,7 @@ export const ProgressTab = ({ workouts = [], history = [], streak = {}, profile 
         
         {/* Happiness Timeline Chart */}
         <div className="glass-card">
-          <h3 style={chartTitleStyle}><HeartPulse size={20} /> Happiness Index Timeline (%)</h3>
+          <h3 style={chartTitleStyle}><HeartPulse size={20} /> Happiness Score Timeline (%)</h3>
           <div style={{ marginTop: "20px" }}>
             <LineChart data={happinessTimelineData} width={650} height={200} yLabel="%" />
           </div>
