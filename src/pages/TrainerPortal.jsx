@@ -222,10 +222,11 @@ export const TrainerPortal = () => {
   const handleStartAssignedEdit = (workout) => {
     setEditingAssignedModal(workout);
     setEditAssignedData({
+      selectedExerciseName: workout.name || workout.workoutName || "",
       completed: !!workout.completed,
-      notes: workout.notes || "",
-      startDate: workout.startDate || "",
-      dueDate: workout.dueDate || ""
+      notes: workout.notes || workout.metadata?.notes || "",
+      startDate: workout.startDate || workout.metadata?.startDate || workout.dateAssigned || new Date().toISOString().split("T")[0],
+      dueDate: workout.dueDate || workout.metadata?.dueDate || workout.dateAssigned || new Date().toISOString().split("T")[0]
     });
   };
 
@@ -234,7 +235,34 @@ export const TrainerPortal = () => {
     if (!editingAssignedModal) return;
     setSavingEdit(true);
     try {
-      await dataService.updateWorkout(editingAssignedModal.id, editAssignedData);
+      const matchedEx = exercises.find(ex => ex.name === editAssignedData.selectedExerciseName);
+
+      const updatePayload = {
+        completed: editAssignedData.completed,
+        status: editAssignedData.completed ? "completed" : "assigned",
+        notes: editAssignedData.notes,
+        startDate: editAssignedData.startDate,
+        dueDate: editAssignedData.dueDate
+      };
+
+      if (matchedEx) {
+        updatePayload.name = matchedEx.name;
+        updatePayload.workoutName = matchedEx.name;
+        updatePayload.category = matchedEx.category || "Yoga";
+        updatePayload.description = matchedEx.description || "";
+        updatePayload.items = matchedEx.items || [{
+          exerciseId: matchedEx.id,
+          name: matchedEx.name,
+          repetitions: matchedEx.defaultReps || 10,
+          sets: matchedEx.defaultSets || 2,
+          duration: matchedEx.defaultDuration || 5
+        }];
+      } else if (editAssignedData.selectedExerciseName) {
+        updatePayload.name = editAssignedData.selectedExerciseName;
+        updatePayload.workoutName = editAssignedData.selectedExerciseName;
+      }
+
+      await dataService.updateWorkout(editingAssignedModal.id, updatePayload);
       setEditingAssignedModal(null);
       const targetSid = selectedStudent?.uid;
       const [studs, updatedWorkouts] = await Promise.all([
@@ -1013,7 +1041,7 @@ export const TrainerPortal = () => {
               <div className="glass-card" style={{ padding: "20px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px" }}>
                   <div>
-                    <h2 style={{ fontSize: "1.6rem", color: "#143e23", margin: "0 0 4px 0", fontWeight: 800 }}>
+                    <h2 style={{ fontSize: "1.6rem", color: "#143e23", margin: "0 0 4px 0", fontWeight: 800, fontFamily: "'Inter', 'Outfit', system-ui, -apple-system, sans-serif" }}>
                       {selectedStudent.fullName || 'Student'}
                     </h2>
                     <div style={{ fontSize: "0.85rem", color: "var(--muted-text)", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
@@ -1219,41 +1247,87 @@ export const TrainerPortal = () => {
               <div className="glass-card" style={{ padding: "20px" }}>
                 <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><CheckCircle2 size={18} /> Completed Workouts</h3>
                 {(() => {
-                  const completedList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
-                  if (completedList.length === 0) {
+                  const rawList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
+                  
+                  // Deduplicate items by ID / workoutId / name + date
+                  const seenMap = new Map();
+                  rawList.forEach(w => {
+                    const key = w.id || w.workoutId || `${w.name || w.workoutName}_${w.dateCompleted || w.timestamp || w.dateAssigned}`;
+                    if (!seenMap.has(key)) {
+                      seenMap.set(key, w);
+                    }
+                  });
+                  const uniqueCompleted = Array.from(seenMap.values());
+
+                  if (uniqueCompleted.length === 0) {
                     return <p style={{ fontSize: "0.88rem", color: "var(--muted-text)" }}>No completed workouts recorded.</p>;
                   }
 
-                  return (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                      {completedList.map((w, idx) => {
-                        const totalReps = w.repsPerformed || w.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || 10;
-                        const totalSets = w.setsCompleted || w.items?.reduce((acc, i) => acc + (parseInt(i.sets) || 0), 0) || 2;
-                        const totalDuration = w.actualDuration || w.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || 15;
-                        const difficulty = w.perceivedDifficulty || w.feedback?.difficulty || w.difficulty || 3;
-                        const completedBy = w.completedBy === "trainer" || w.notes?.includes("trainer") ? "Trainer" : "Student";
+                  const todayStr = new Date().toISOString().split("T")[0];
+                  
+                  const isCompletedToday = (w) => {
+                    const dStr = w.dateCompleted || w.completedAt || w.dateAssigned || w.timestamp;
+                    if (!dStr) return true; // Default to today if completed without historical date
+                    if (typeof dStr === "string") {
+                      return dStr.startsWith(todayStr) || dStr.toLowerCase() === "today" || dStr.toLowerCase() === "done";
+                    }
+                    if (typeof dStr === "number") {
+                      return new Date(dStr).toISOString().split("T")[0] === todayStr;
+                    }
+                    if (dStr?.toDate) {
+                      return dStr.toDate().toISOString().split("T")[0] === todayStr;
+                    }
+                    return false;
+                  };
 
-                        return (
-                          <div key={w.id || idx} style={{ ...assignSummaryCard, borderLeft: "4px solid #2E7D32" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
-                              <div>
-                                <strong style={{ color: "#1B5E20", fontSize: "1rem" }}>{w.name || w.workoutName}</strong>
-                                <div style={{ fontSize: "0.78rem", color: "var(--muted-text)", display: "flex", gap: "10px", marginTop: "2px" }}>
-                                  <span>Completed: {w.dateCompleted || (w.timestamp ? new Date(w.timestamp).toLocaleDateString() : 'Done')}</span>
-                                  <span>Completed By: <strong>{completedBy}</strong></span>
-                                </div>
-                              </div>
-                            </div>
+                  const todayList = uniqueCompleted.filter(isCompletedToday);
+                  const historyList = uniqueCompleted.filter(w => !isCompletedToday(w));
 
-                            <div style={{ marginTop: "10px", fontSize: "0.82rem", color: "#475569", display: "flex", gap: "14px", flexWrap: "wrap", background: "#f0fdf4", padding: "8px 12px", borderRadius: "6px", border: "1px solid #dcfce7" }}>
-                              <span>Reps: <strong>{totalReps}</strong></span>
-                              <span>Sets: <strong>{totalSets}</strong></span>
-                              <span>Duration: <strong>{totalDuration}m</strong></span>
-                              <span>Difficulty: <strong>{difficulty}/5</strong></span>
+                  const renderCard = (w, idx) => {
+                    const totalReps = w.repsPerformed || w.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || 10;
+                    const totalSets = w.setsCompleted || w.items?.reduce((acc, i) => acc + (parseInt(i.sets) || 0), 0) || 2;
+                    const totalDuration = w.actualDuration || w.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || 15;
+                    const difficulty = w.perceivedDifficulty || w.feedback?.difficulty || w.difficulty || 3;
+                    const completedBy = w.completedBy === "trainer" || w.notes?.includes("trainer") ? "Trainer" : "Student";
+
+                    return (
+                      <div key={w.id || idx} style={{ ...assignSummaryCard, borderLeft: "4px solid #2E7D32" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
+                          <div>
+                            <strong style={{ color: "#1B5E20", fontSize: "1rem" }}>{w.name || w.workoutName}</strong>
+                            <div style={{ fontSize: "0.78rem", color: "var(--muted-text)", display: "flex", gap: "10px", marginTop: "2px" }}>
+                              <span>Completed: {w.dateCompleted || (w.timestamp ? new Date(w.timestamp).toLocaleDateString() : 'Done')}</span>
+                              <span>Completed By: <strong>{completedBy}</strong></span>
                             </div>
                           </div>
-                        );
-                      })}
+                        </div>
+
+                        <div style={{ marginTop: "10px", fontSize: "0.82rem", color: "#475569", display: "flex", gap: "14px", flexWrap: "wrap", background: "#f0fdf4", padding: "8px 12px", borderRadius: "6px", border: "1px solid #dcfce7" }}>
+                          <span>Reps: <strong>{totalReps}</strong></span>
+                          <span>Sets: <strong>{totalSets}</strong></span>
+                          <span>Duration: <strong>{totalDuration}m</strong></span>
+                          <span>Difficulty: <strong>{difficulty}/5</strong></span>
+                        </div>
+                      </div>
+                    );
+                  };
+
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                      {/* Today's Completed Section */}
+                      {todayList.map((w, idx) => renderCard(w, `today-${idx}`))}
+
+                      {/* History Section Heading & List */}
+                      {historyList.length > 0 && (
+                        <div style={{ marginTop: todayList.length > 0 ? "8px" : "0" }}>
+                          <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#143e23", margin: "12px 0 10px 0", borderTop: todayList.length > 0 ? "1px solid #eef2ec" : "none", paddingTop: todayList.length > 0 ? "12px" : "0" }}>
+                            History
+                          </h4>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                            {historyList.map((w, idx) => renderCard(w, `hist-${idx}`))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -2338,6 +2412,26 @@ export const TrainerPortal = () => {
             </div>
 
             <form onSubmit={handleSaveAssignedEdit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Assigned Workout / Exercise</label>
+                <select
+                  value={editAssignedData.selectedExerciseName}
+                  onChange={(e) => setEditAssignedData(prev => ({ ...prev, selectedExerciseName: e.target.value }))}
+                  className="form-input"
+                >
+                  <option value={editAssignedData.selectedExerciseName}>
+                    {editAssignedData.selectedExerciseName || "Select Exercise"}
+                  </option>
+                  {exercises
+                    .filter(ex => ex.name !== editAssignedData.selectedExerciseName)
+                    .map(ex => (
+                      <option key={ex.id || ex.name} value={ex.name}>
+                        {ex.name} ({ex.category || 'Yoga'})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" style={{ fontSize: "0.82rem" }}>Workout Status</label>
                 <select

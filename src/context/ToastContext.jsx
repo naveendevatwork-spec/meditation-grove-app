@@ -49,7 +49,7 @@ export const useToast = () => {
 // Styling definitions matching Screenshot 5 (media__1789321615968)
 const toastOverlayStyle = {
   position: "fixed",
-  bottom: "32px",
+  bottom: "75px",
   left: "50%",
   transform: "translateX(-50%)",
   zIndex: 99999,
