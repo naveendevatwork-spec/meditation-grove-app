@@ -4,14 +4,19 @@ import {
   ChevronRight, 
   CheckCircle2, 
   XCircle, 
-  Smile, 
   Calendar as CalendarIcon,
-  Sparkles
+  Clock,
+  Dumbbell,
+  AlertCircle
 } from "lucide-react";
 
 export const CalendarTab = ({ workouts = [], history = [], profile = {} }) => {
-  const [currentDate, setCurrentDate] = useState(new Date("2026-08-07")); // Keep synced to user locale time anchor
-  const [selectedDateStr, setSelectedDateStr] = useState("2026-08-07");
+  // Dynamically default to current system date
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  const [currentDate, setCurrentDate] = useState(now);
+  const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -38,60 +43,56 @@ export const CalendarTab = ({ workouts = [], history = [], profile = {} }) => {
 
   // Render Grid Cells
   const calendarCells = [];
-  // Empty paddings
   for (let i = 0; i < firstDay; i++) {
     calendarCells.push(null);
   }
-  // Days of month
   for (let d = 1; d <= daysInMonth; d++) {
     calendarCells.push(d);
   }
 
-  // Get status tags for a specific date is "YYYY-MM-DD"
+  // Determine workout status for a specific date (YYYY-MM-DD)
   const getDateStatus = (dateStr) => {
-    const dailyWorkout = workouts.find(w => w.dateAssigned === dateStr);
-    
-    // Check meditation log or positive events recorded
-    const rawHistoryLogs = profile?.happinessHistoryLogs || [];
-    const hasMeditation = rawHistoryLogs.some(log => log.date === dateStr && log.event?.toLowerCase().includes("meditation")) ||
-                          (history.find(h => h.date === dateStr)?.activeMinutes >= 8); // assume high minutes have meditation
-    
-    let hasCompleted = false;
-    let hasSkipped = false;
+    const dailyWorkouts = workouts.filter(w => {
+      const assigned = w.dateAssigned || w.startDate || (w.createdAt ? w.createdAt.split("T")[0] : null);
+      const due = w.dueDate;
+      const completedOn = w.dateCompleted || (w.completedAt ? w.completedAt.split("T")[0] : null);
+      return assigned === dateStr || due === dateStr || completedOn === dateStr;
+    });
 
-    if (dailyWorkout) {
-      if (dailyWorkout.completed) hasCompleted = true;
-      else {
-        // If it's a past date and not completed, mark as skipped
-        const todayStr = new Date().toISOString().split("T")[0];
+    let hasCompleted = false;
+    let hasMissed = false;
+
+    if (dailyWorkouts.length > 0) {
+      const isAnyCompleted = dailyWorkouts.some(w => w.completed || w.status === "completed");
+      if (isAnyCompleted) {
+        hasCompleted = true;
+      } else {
+        // If date has passed and workout is not completed -> Missed
         if (dateStr < todayStr) {
-          hasSkipped = true;
+          hasMissed = true;
         }
       }
     }
 
-    return { hasCompleted, hasSkipped, hasMeditation };
+    return { hasCompleted, hasMissed, dailyWorkouts };
   };
 
-  // Get details text when selecting a date
-  const getSelectedDateDetails = () => {
-    const dailyWorkout = workouts.find(w => w.dateAssigned === selectedDateStr);
-    const dayHist = history.find(h => h.date === selectedDateStr);
-    const rawHistoryLogs = (profile?.happinessHistoryLogs || []).filter(log => log.date === selectedDateStr);
-
-    return {
-      workout: dailyWorkout,
-      history: dayHist,
-      logs: rawHistoryLogs
-    };
+  // Get daily workout history entries for the selected date
+  const getSelectedDateWorkouts = () => {
+    return workouts.filter(w => {
+      const assigned = w.dateAssigned || w.startDate || (w.createdAt ? w.createdAt.split("T")[0] : null);
+      const due = w.dueDate;
+      const completedOn = w.dateCompleted || (w.completedAt ? w.completedAt.split("T")[0] : null);
+      return assigned === selectedDateStr || due === selectedDateStr || completedOn === selectedDateStr;
+    });
   };
 
-  const details = getSelectedDateDetails();
+  const selectedWorkouts = getSelectedDateWorkouts();
 
   return (
     <div className="glass-card calendar-tab-card" style={{ padding: "20px" }}>
       <div className="calendar-header-row" style={headerRow}>
-        <h2 style={{ fontSize: "1.3rem", display: "flex", alignItems: "center", gap: "8px", margin: 0, color: "#143e23" }}>
+        <h2 style={{ fontSize: "1.3rem", display: "flex", alignItems: "center", gap: "8px", margin: 0, color: "#143e23", fontWeight: 800 }}>
           <CalendarIcon size={22} style={{ color: "#143e23" }} /> Routine Calendar
         </h2>
         <div style={navButtons}>
@@ -117,6 +118,7 @@ export const CalendarTab = ({ workouts = [], history = [], profile = {} }) => {
 
           const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
           const isSelected = dayStr === selectedDateStr;
+          const isToday = dayStr === todayStr;
           const status = getDateStatus(dayStr);
 
           return (
@@ -126,81 +128,96 @@ export const CalendarTab = ({ workouts = [], history = [], profile = {} }) => {
               className={`calendar-day-cell ${isSelected ? "selected-day" : ""}`}
               style={{
                 ...dayCell,
-                background: isSelected ? "#143e23" : "#ffffff",
-                borderColor: isSelected ? "#143e23" : "#e2e8f0",
+                background: isSelected ? "#143e23" : isToday ? "#f0fdf4" : "#ffffff",
+                borderColor: isSelected ? "#143e23" : isToday ? "#86efac" : "#e2e8f0",
                 color: isSelected ? "#ffffff" : "#0f172a"
               }}
             >
-              <span style={{ fontWeight: 700, fontSize: "0.9rem" }}>{dayNum}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                <span style={{ fontWeight: 700, fontSize: "0.9rem" }}>{dayNum}</span>
+                {isToday && !isSelected && (
+                  <span style={{ fontSize: "0.6rem", background: "#86efac", color: "#143e23", padding: "1px 4px", borderRadius: "4px", fontWeight: 700 }}>
+                    Today
+                  </span>
+                )}
+              </div>
               
               {/* Dot Indicators */}
               <div style={indicatorsRow}>
-                {status.hasCompleted && <span style={{ ...completedDot, background: isSelected ? "#86efac" : "#2E7D32" }} title="Workout Completed"></span>}
-                {status.hasSkipped && <span style={{ ...skippedDot, background: isSelected ? "#fca5a5" : "#C62828" }} title="Workout Skipped"></span>}
-                {status.hasMeditation && <span style={{ ...meditationDot, background: isSelected ? "#7dd3fc" : "#0288D1" }} title="Meditation Logged"></span>}
+                {status.hasCompleted && (
+                  <span style={{ ...completedDot, background: isSelected ? "#86efac" : "#2E7D32" }} title="Workout Completed"></span>
+                )}
+                {status.hasMissed && (
+                  <span style={{ ...skippedDot, background: isSelected ? "#fca5a5" : "#C62828" }} title="Workout Missed"></span>
+                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Selected day report detailed panel below */}
+      {/* Selected day report detailed panel below - RESTRICTED TO DAILY WORKOUT HISTORY ONLY */}
       <div style={detailsBox}>
-        <h3 style={{ fontSize: "1.1rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "12px", color: "var(--primary-hover)" }}>
-          Acupressure & Activity Details: {selectedDateStr}
+        <h3 style={{ fontSize: "1.05rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "14px", color: "#143e23", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
+          <Dumbbell size={18} style={{ color: "#143e23" }} /> Daily Workout History
         </h3>
 
-        {!details.workout && !details.history && details.logs.length === 0 ? (
-          <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", fontStyle: "italic" }}>
-            No wellness activities, biometrics or workout feedback entries found for this date.
+        {selectedWorkouts.length === 0 ? (
+          <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", fontStyle: "italic", margin: "10px 0" }}>
+            No assigned or completed workouts recorded for this date.
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {details.workout && (
-              <div style={activityRow}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  {details.workout.completed ? (
-                    <CheckCircle2 size={18} style={{ color: "#2E7D32" }} />
-                  ) : (
-                    <XCircle size={18} style={{ color: "#C62828" }} />
+            {selectedWorkouts.map(w => {
+              const isCompleted = w.completed || w.status === "completed";
+              const isSkipped = w.skipped || w.status === "skipped";
+              const isMissed = !isCompleted && !isSkipped && (w.dueDate ? w.dueDate < todayStr : selectedDateStr < todayStr);
+
+              const totalReps = w.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || w.repsPerformed || 10;
+              const totalSets = w.items?.reduce((acc, i) => acc + (parseInt(i.sets) || 0), 0) || w.setsCompleted || 2;
+              const totalDuration = w.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || w.actualDuration || 15;
+              const difficultyVal = w.feedback?.difficulty || w.perceivedDifficulty || w.difficulty || 3;
+
+              return (
+                <div key={w.id} style={activityRow}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      {isCompleted ? (
+                        <CheckCircle2 size={18} style={{ color: "#2E7D32" }} />
+                      ) : isMissed ? (
+                        <XCircle size={18} style={{ color: "#C62828" }} />
+                      ) : (
+                        <Clock size={18} style={{ color: "#D97706" }} />
+                      )}
+                      <div>
+                        <strong style={{ fontSize: "0.95rem", color: "#143e23" }}>{w.name}</strong>
+                      </div>
+                    </div>
+
+                    <span style={{
+                      fontSize: "0.78rem", fontWeight: 700, padding: "3px 10px", borderRadius: "12px",
+                      background: isCompleted ? "#dcfce7" : isMissed ? "#fee2e2" : isSkipped ? "#f1f5f9" : "#fef3c7",
+                      color: isCompleted ? "#15803d" : isMissed ? "#b91c1c" : isSkipped ? "#475569" : "#b45309"
+                    }}>
+                      {isCompleted ? "Completed ✔" : isMissed ? "Missed ❌" : isSkipped ? "Skipped ⏭" : "Assigned ⏳"}
+                    </span>
+                  </div>
+
+                  <div style={{ marginTop: "4px", fontSize: "0.85rem", color: "#475569", display: "flex", gap: "16px", flexWrap: "wrap", alignItems: "center" }}>
+                    <span>Reps: <strong>{totalReps}</strong></span>
+                    <span>Sets: <strong>{totalSets}</strong></span>
+                    <span>Duration: <strong>{totalDuration}m</strong></span>
+                    {difficultyVal && <span>Difficulty: <strong>{difficultyVal}/5</strong></span>}
+                  </div>
+
+                  {w.notes && (
+                    <div style={{ marginTop: "4px", fontSize: "0.8rem", color: "#64748b", fontStyle: "italic" }}>
+                      Guidelines: {w.notes}
+                    </div>
                   )}
-                  <strong>Workout: {details.workout.name}</strong>
                 </div>
-                <div style={{ paddingLeft: "26px", fontSize: "0.85rem", color: "var(--muted-text)" }}>
-                  Completion Status: {details.workout.completionPercentage}% Done | 
-                  Items: {details.workout.items?.length || 0} poses
-                </div>
-              </div>
-            )}
-
-            {details.history && (
-              <div style={activityRow}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Sparkles size={18} style={{ color: "var(--accent-color)" }} />
-                  <strong>Biometrics Logged: {details.history.weight} kg</strong>
-                </div>
-                <div style={{ paddingLeft: "26px", fontSize: "0.85rem", color: "var(--muted-text)" }}>
-                  Body Weight: {details.history.weight} kg | BMI Value: {details.history.bmi} | 
-                  Active Practice Mins: {details.history.activeMinutes || 0} mins
-                </div>
-              </div>
-            )}
-
-            {details.logs.length > 0 && (
-              <div style={activityRow}>
-                <strong>Score Events & Mood factors logged:</strong>
-                <ul style={{ paddingLeft: "20px", marginTop: "5px", display: "flex", flexDirection: "column", gap: "4px" }}>
-                  {details.logs.map((log, index) => (
-                    <li key={index} style={{ fontSize: "0.86rem", color: "var(--muted-text)" }}>
-                      <span style={{ fontWeight: 600, color: "var(--primary-hover)" }}>
-                        {log.change >= 0 ? `+${log.change}%` : `${log.change}%`}
-                      </span>
-                      {": "} {log.event} (End balance: {log.newScore}%)
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+              );
+            })}
           </div>
         )}
       </div>
@@ -224,7 +241,7 @@ const navButtons = {
 
 const iconBtn = {
   background: "none",
-  border: "1.5px solid var(--border-color)",
+  border: "1.5px solid var(--border-color, #e2e8f0)",
   borderRadius: "50%",
   width: "36px",
   height: "36px",
@@ -232,14 +249,14 @@ const iconBtn = {
   alignItems: "center",
   justifyContent: "center",
   cursor: "pointer",
-  color: "var(--primary-color)",
-  transition: "var(--transition)"
+  color: "#143e23",
+  transition: "all 0.2s ease"
 };
 
 const monthLabel = {
   fontWeight: 700,
   fontSize: "1.05rem",
-  color: "var(--primary-hover)",
+  color: "#143e23",
   minWidth: "120px",
   textAlign: "center"
 };
@@ -256,7 +273,7 @@ const weekdayHeader = {
   fontSize: "0.8rem",
   fontWeight: 700,
   textTransform: "uppercase",
-  color: "var(--muted-text)"
+  color: "#64748b"
 };
 
 const daysGrid = {
@@ -281,52 +298,44 @@ const dayCell = {
   justifyContent: "space-between",
   padding: "8px",
   cursor: "pointer",
-  transition: "var(--transition)",
+  transition: "all 0.2s ease",
   position: "relative"
 };
 
 const indicatorsRow = {
   display: "flex",
-  gap: "3.5px",
+  gap: "4px",
   justifyContent: "center",
   marginTop: "4px"
 };
 
 const completedDot = {
-  width: "6px",
-  height: "6px",
+  width: "7px",
+  height: "7px",
   borderRadius: "50%",
   background: "#2E7D32"
 };
 
 const skippedDot = {
-  width: "6px",
-  height: "6px",
+  width: "7px",
+  height: "7px",
   borderRadius: "50%",
   background: "#C62828"
 };
 
-const meditationDot = {
-  width: "6px",
-  height: "6px",
-  borderRadius: "50%",
-  background: "#0288D1"
-};
-
 const detailsBox = {
-  background: "var(--accent-light)",
-  borderRadius: "12px",
-  border: "1.5px solid var(--border-color)",
-  padding: "20px",
+  marginTop: "24px",
   textAlign: "left"
 };
 
 const activityRow = {
-  background: "var(--white)",
-  padding: "12px 16px",
-  borderRadius: "8px",
-  border: "1px solid var(--border-color)",
+  background: "#ffffff",
+  padding: "16px 20px",
+  borderRadius: "14px",
+  border: "1.5px solid #e2e8f0",
+  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.03)",
   display: "flex",
   flexDirection: "column",
-  gap: "4px"
+  gap: "10px"
 };
+

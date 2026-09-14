@@ -151,8 +151,7 @@ export const trainerService = {
           cb(updated);
         },
         (err) => {
-          console.warn("onSnapshot users warning:", err);
-          this.getStudentsForTrainer(tId).then(students => cb(students)).catch(() => {});
+          console.warn("onSnapshot users warning:", err?.message || err);
         }
       );
 
@@ -162,12 +161,26 @@ export const trainerService = {
           const updated = await this.getStudentsForTrainer(tId).catch(() => []);
           cb(updated);
         },
-        () => {}
+        (err) => {
+          console.warn("onSnapshot students warning:", err?.message || err);
+        }
+      );
+
+      const unsubWorkouts = onSnapshot(
+        collection(db, "workouts"),
+        async () => {
+          const updated = await this.getStudentsForTrainer(tId).catch(() => []);
+          cb(updated);
+        },
+        (err) => {
+          console.warn("onSnapshot workouts warning:", err?.message || err);
+        }
       );
 
       return () => {
         unsubUsers();
         unsubStudents();
+        unsubWorkouts();
       };
     } catch (e) {
       console.warn("Failed to subscribeToStudents onSnapshot:", e);

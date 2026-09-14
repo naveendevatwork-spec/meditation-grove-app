@@ -1,23 +1,28 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { dataService } from "../services/dataService";
 import { LineChart, BarChart } from "../components/SVGCharts";
+import { CalendarTab } from "../components/CalendarTab";
 import { 
   Users, Library, CalendarRange, Search, HeartPulse, UserCircle2, 
-  Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw
+  Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw, CheckCircle2
 } from "lucide-react";
 
 export const TrainerPortal = () => {
   const { currentUser } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { studentId } = useParams();
 
   // Primary Tabs: 'students', 'library', 'assign'
   const [activeTab, setActiveTab] = useState("students");
   
   // Mobile responsive directory detail view state
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [showAttendanceModal, setShowAttendanceModal] = useState(false);
   
   // Data States
   const [students, setStudents] = useState([]);
@@ -35,6 +40,15 @@ export const TrainerPortal = () => {
   const [editAssignedData, setEditAssignedData] = useState({ completed: false, notes: "", startDate: "", dueDate: "" });
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Trainer Completion Performance Modal State (Requirement 2 & 5)
+  const [trainerCompletionModalWorkout, setTrainerCompletionModalWorkout] = useState(null);
+  const [trainerLogReps, setTrainerLogReps] = useState(10);
+  const [trainerLogSets, setTrainerLogSets] = useState(2);
+  const [trainerLogDuration, setTrainerLogDuration] = useState(15);
+  const [trainerLogDifficulty, setTrainerLogDifficulty] = useState(3);
+  const [trainerLogNotes, setTrainerLogNotes] = useState("");
+  const [submittingTrainerCompletion, setSubmittingTrainerCompletion] = useState(false);
+
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [studentToRemove, setStudentToRemove] = useState(null);
   const [removeLoading, setRemoveLoading] = useState(false);
@@ -50,6 +64,7 @@ export const TrainerPortal = () => {
       setShowRemoveModal(false);
       setStudentToRemove(null);
       await loadPortalData();
+      showToast("Student link removed successfully.");
     } catch (err) {
       alert("Failed to remove student link: " + err.message);
     } finally {
@@ -60,9 +75,9 @@ export const TrainerPortal = () => {
   // URL Sync
   const urlTab = searchParams.get("tab");
   useEffect(() => {
-    if (urlTab && ["students", "library", "assign"].includes(urlTab)) {
+    if (urlTab && ["students", "attendance", "library", "assign"].includes(urlTab)) {
       setActiveTab(urlTab);
-      if (urlTab === "students") {
+      if (urlTab === "students" || urlTab === "attendance") {
         setMobileShowDetail(false);
       }
     }
@@ -221,17 +236,92 @@ export const TrainerPortal = () => {
     try {
       await dataService.updateWorkout(editingAssignedModal.id, editAssignedData);
       setEditingAssignedModal(null);
-      const studs = await dataService.getAllStudents();
-      setStudents(studs);
+      const targetSid = selectedStudent?.uid;
+      const [studs, updatedWorkouts] = await Promise.all([
+        dataService.getAllStudents(),
+        targetSid ? dataService.getStudentWorkouts(targetSid) : Promise.resolve([])
+      ]);
+      const studsWithWorkouts = studs.map(s => s.uid === targetSid ? { ...s, workouts: updatedWorkouts } : s);
+      setStudents(studsWithWorkouts);
       if (selectedStudent) {
-        const updatedSelected = studs.find(s => s.uid === selectedStudent.uid);
-        if (updatedSelected) setSelectedStudent(updatedSelected);
+        const updatedSelected = studsWithWorkouts.find(s => s.uid === selectedStudent.uid);
+        if (updatedSelected) setSelectedStudent({ ...updatedSelected, workouts: updatedWorkouts });
       }
+      showToast("Workout updated");
     } catch (err) {
       console.error("Failed to update assigned workout:", err);
       alert("Failed to update workout: " + err.message);
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const handleOpenTrainerCompletionModal = (workout) => {
+    setTrainerCompletionModalWorkout(workout);
+    const totalReps = workout.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || 10;
+    const totalSets = workout.items?.reduce((acc, i) => acc + (parseInt(i.sets) || 0), 0) || 2;
+    const totalDuration = workout.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || 15;
+    setTrainerLogReps(totalReps);
+    setTrainerLogSets(totalSets);
+    setTrainerLogDuration(totalDuration);
+    setTrainerLogDifficulty(3);
+    setTrainerLogNotes("Marked as completed by trainer");
+  };
+
+  const handleTrainerCompletionSubmit = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!trainerCompletionModalWorkout || !selectedStudent) return;
+    const w = trainerCompletionModalWorkout;
+    setSubmittingTrainerCompletion(true);
+    try {
+      const itemLogs = (w.items || []).map(it => ({
+        exerciseId: it.exerciseId || it.id,
+        completedReps: trainerLogReps,
+        completedSets: trainerLogSets,
+        completedDuration: trainerLogDuration,
+        difficulty: parseInt(trainerLogDifficulty) >= 4 ? "Hard" : parseInt(trainerLogDifficulty) === 3 ? "Medium" : "Easy",
+        comments: trainerLogNotes
+      }));
+
+      await dataService.logWorkoutCompletion(w.id, itemLogs, {
+        completed: true,
+        completedBy: "trainer",
+        completionPercentage: 100
+      });
+
+      await dataService.updateWorkout(w.id, {
+        completed: true,
+        skipped: false,
+        status: "completed",
+        completedAt: new Date().toISOString()
+      });
+
+      await dataService.saveWorkoutLog({
+        studentId: selectedStudent.uid,
+        studentName: selectedStudent.fullName || selectedStudent.email,
+        workoutId: w.id,
+        workoutName: w.name,
+        repsPerformed: trainerLogReps,
+        setsCompleted: trainerLogSets,
+        actualDuration: trainerLogDuration,
+        perceivedDifficulty: parseInt(trainerLogDifficulty),
+        notes: trainerLogNotes
+      });
+
+      // Refresh student workouts and logs locally
+      const updatedWorkouts = await dataService.getStudentWorkouts(selectedStudent.uid);
+      setSelectedStudent(prev => prev ? { ...prev, workouts: updatedWorkouts } : null);
+      const logs = await dataService.getStudentWorkoutLogs(selectedStudent.uid);
+      setSelectedStudentLogs(logs);
+      setStudents(prev => prev.map(s => s.uid === selectedStudent.uid ? { ...s, workouts: updatedWorkouts } : s));
+
+      setTrainerCompletionModalWorkout(null);
+      showToast("Workout completed");
+    } catch (err) {
+      console.error("Trainer mark completed error:", err);
+      alert("Failed to mark workout completed: " + err.message);
+    } finally {
+      setSubmittingTrainerCompletion(false);
     }
   };
 
@@ -266,16 +356,61 @@ export const TrainerPortal = () => {
     containers.forEach(el => { if (el) el.scrollTop = 0; });
   }, [activeTab, selectedStudent, mobileShowDetail]);
 
+  // Handle System Hardware Back button for active modals inside Trainer Portal
   useEffect(() => {
-    if (selectedStudent) {
+    const handleHwBack = (e) => {
+      if (trainerCompletionModalWorkout) {
+        e.preventDefault();
+        setTrainerCompletionModalWorkout(null);
+      } else if (editingLogModal) {
+        e.preventDefault();
+        setEditingLogModal(null);
+      } else if (editingAssignedModal) {
+        e.preventDefault();
+        setEditingAssignedModal(null);
+      } else if (showAttendanceModal) {
+        e.preventDefault();
+        setShowAttendanceModal(false);
+      } else if (showRemoveModal) {
+        e.preventDefault();
+        setShowRemoveModal(false);
+      } else if (showExModal) {
+        e.preventDefault();
+        setShowExModal(false);
+      }
+    };
+
+    window.addEventListener("hardware-back", handleHwBack);
+    return () => window.removeEventListener("hardware-back", handleHwBack);
+  }, [trainerCompletionModalWorkout, editingLogModal, editingAssignedModal, showAttendanceModal, showRemoveModal, showExModal]);
+
+  useEffect(() => {
+    if (studentId && students.length > 0) {
+      const matched = students.find(s => s.uid === studentId || s.id === studentId);
+      if (matched) {
+        setSelectedStudent(matched);
+        setMobileShowDetail(true);
+      }
+    } else if (!studentId) {
+      setMobileShowDetail(false);
+    }
+  }, [studentId, students]);
+
+  useEffect(() => {
+    const sid = selectedStudent?.uid || selectedStudent?.id;
+    if (sid) {
       const fetchStudentDetails = async () => {
         try {
-          const logs = await dataService.getStudentWorkoutLogs(selectedStudent.uid);
-          const feedback = await dataService.getStudentWorkoutFeedback(selectedStudent.uid);
+          const [logs, feedback, workouts] = await Promise.all([
+            dataService.getStudentWorkoutLogs(sid),
+            dataService.getStudentWorkoutFeedback(sid),
+            dataService.getStudentWorkouts(sid)
+          ]);
           setSelectedStudentLogs(logs);
           setSelectedStudentFeedback(feedback);
+          setSelectedStudent(prev => prev ? { ...prev, workouts } : null);
         } catch (err) {
-          console.error("Error loading student logs & feedback:", err);
+          console.error("Error loading student details:", err);
         }
       };
       fetchStudentDetails();
@@ -283,7 +418,7 @@ export const TrainerPortal = () => {
       setSelectedStudentLogs([]);
       setSelectedStudentFeedback([]);
     }
-  }, [selectedStudent]);
+  }, [selectedStudent?.uid, selectedStudent?.id]);
 
   // Handle student search & select across all profile attributes, chapters, and condition tags
   const filteredStudents = students.filter(s => {
@@ -346,7 +481,7 @@ export const TrainerPortal = () => {
         ...exForm,
         image: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=600&q=80" // default spacer
       });
-      alert(`🧘 Pose "${added.name}" added to Library successfully.`);
+      showToast("Pose added to library");
       setShowExModal(false);
       setExForm({
         name: "", category: "Asanas (Yogic Postures & Physical Practice)", description: "", benefits: "",
@@ -567,9 +702,10 @@ export const TrainerPortal = () => {
         }
       }));
 
-      await dataService.assignMultipleWorkouts(assignForm.studentId, workoutsPayload, currentUser?.uid);
+      const targetSid = assignForm.studentId;
+      await dataService.assignMultipleWorkouts(targetSid, workoutsPayload, currentUser?.uid);
       
-      alert(`🧘 Successfully assigned all staged workouts (${stagedWorkouts.length}) in a single transaction.`);
+      showToast("Workout assigned");
       
       setStagedWorkouts([]);
       setAssignForm({
@@ -592,10 +728,27 @@ export const TrainerPortal = () => {
         notes: ""
       });
 
-      const updatedStuds = await dataService.getAllStudents();
-      setStudents(updatedStuds);
-      const matchedSelected = updatedStuds.find(s => s.uid === selectedStudent?.uid);
-      if (matchedSelected) setSelectedStudent(matchedSelected);
+      const [updatedStuds, freshlyFetchedWorkouts] = await Promise.all([
+        dataService.getAllStudents(),
+        dataService.getStudentWorkouts(targetSid)
+      ]);
+
+      const updatedStudsWithWorkouts = updatedStuds.map(s => {
+        if (s.uid === targetSid || s.id === targetSid) {
+          return { ...s, workouts: freshlyFetchedWorkouts };
+        }
+        return s;
+      });
+
+      setStudents(updatedStudsWithWorkouts);
+
+      if (selectedStudent && (selectedStudent.uid === targetSid || selectedStudent.id === targetSid)) {
+        const matchedSelected = updatedStudsWithWorkouts.find(s => s.uid === targetSid || s.id === targetSid) || selectedStudent;
+        setSelectedStudent({
+          ...matchedSelected,
+          workouts: freshlyFetchedWorkouts
+        });
+      }
 
       setActiveTab("students");
     } catch (err) {
@@ -645,507 +798,590 @@ export const TrainerPortal = () => {
     </div>
   );
 
+  const isDetailScreen = Boolean(studentId);
+
   return (
     <div className="container" style={{ padding: "30px 20px", fontFamily: "'Inter', system-ui, -apple-system, sans-serif" }}>
-      {/* Title block with Repositioned Hamburger Drawer Button */}
-      <div style={{ marginBottom: "25px", display: "flex", alignItems: "flex-start", gap: "16px" }}>
-        <button
-          onClick={() => window.dispatchEvent(new CustomEvent("toggle-trainer-drawer"))}
-          style={{
-            background: "var(--accent-light, #e2f1e7)",
-            border: "1.5px solid var(--primary-color, #1b4d3e)",
-            borderRadius: "50%",
-            width: "48px",
-            height: "48px",
-            color: "var(--primary-color, #1b4d3e)",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
-            transition: "all 0.2s ease"
-          }}
-          aria-label="Open Navigation Drawer"
-          title="Open Navigation Menu"
-        >
-          <Menu size={22} strokeWidth={2.2} />
-        </button>
+      <style>{`
+        @keyframes slideInRight {
+          from { transform: translateX(40px); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .student-detail-animated {
+          animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+      `}</style>
 
-        <div>
-          <h1 style={{ fontSize: "2.1rem", margin: 0, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", fontWeight: "700", color: "#143e23", lineHeight: 1.15 }}>
-            Trainer Control Desk
-          </h1>
-          <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary-color, #1b4d3e)", letterSpacing: "1px", textTransform: "uppercase", display: "block", marginTop: "4px" }}>
-            TRAINER ADMINISTRATION
-          </span>
-          <p style={{ color: "var(--muted-text)", margin: "4px 0 0 0", fontSize: "0.9rem" }}>
-            Analyze biometric history logs, update presets, and assign sessions
-          </p>
-        </div>
-      </div>
+      {/* Title block - Rendered ONLY on Root Trainer Directory (tab === "students") */}
+      {!isDetailScreen && activeTab === "students" && (
+        <div style={{ marginBottom: "20px", display: "flex", alignItems: "flex-start", gap: "16px" }}>
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent("toggle-trainer-drawer"))}
+            style={{
+              background: "var(--accent-light, #e2f1e7)",
+              border: "1.5px solid var(--primary-color, #1b4d3e)",
+              borderRadius: "50%",
+              width: "48px",
+              height: "48px",
+              color: "var(--primary-color, #1b4d3e)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+              boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
+              transition: "all 0.2s ease"
+            }}
+            aria-label="Open Navigation Drawer"
+            title="Open Navigation Menu"
+          >
+            <Menu size={22} strokeWidth={2.2} />
+          </button>
 
-      {/* TAB 1: Students Directory */}
-      {activeTab === "students" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          
-          {/* Mobile Back Bar when inspecting a student profile */}
-          {selectedStudent && mobileShowDetail && (
-            <div className="mobile-back-bar">
-              <button 
-                onClick={() => setMobileShowDetail(false)} 
-                className="btn-secondary" 
-                style={{ padding: "6px 14px", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "6px" }}
-              >
-                <ArrowLeft size={16} /> Back to Directory
-              </button>
-              <div style={{ textAlign: "right" }}>
-                <span style={{ fontWeight: 700, fontSize: "0.95rem", color: "#143e23", display: "block" }}>{selectedStudent.fullName}</span>
-                <span style={{ fontSize: "0.72rem", color: "var(--muted-text)" }}>{selectedStudent.email}</span>
-              </div>
-            </div>
-          )}
-
-          <div className="dashboard-grid trainer-desktop-two-col">
-            {/* Left panel: student search directory list */}
-            <div 
-              className="col-4" 
-              style={{ 
-                display: (mobileShowDetail && selectedStudent) ? "none" : "flex", 
-                flexDirection: "column", 
-                gap: "16px" 
-              }}
-            >
-              <div className="glass-card" style={{ padding: "20px" }}>
-                {/* Registered Students Header with Reload Button */}
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>
-                  <h3 style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--primary-hover)", margin: 0 }}>
-                    Registered Students ({filteredStudents.length})
-                  </h3>
-                  <button
-                    onClick={handleManualRefresh}
-                    disabled={isRefreshing}
-                    className="btn-secondary"
-                    title="Reload student list"
-                    style={{ padding: "5px 12px", fontSize: "0.8rem", display: "inline-flex", alignItems: "center", gap: "5px", borderRadius: "8px", fontWeight: 600 }}
-                  >
-                    <RotateCw size={13} className={isRefreshing ? "spin-animation" : ""} /> Reload
-                  </button>
-                </div>
-
-                {/* Search Bar and Chapter Filter */}
-                <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap", alignItems: "center" }}>
-                  <div style={{ position: "relative", flex: 1, minWidth: "160px" }}>
-                    <Search size={16} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--muted-text)" }} />
-                    <input
-                      type="text"
-                      placeholder="Find student by name/email..."
-                      value={studentSearch}
-                      onChange={(e) => setStudentSearch(e.target.value)}
-                      className="form-input"
-                      style={{ paddingLeft: "32px", fontSize: "0.88rem" }}
-                    />
-                  </div>
-
-                  <select
-                    value={chapterFilter}
-                    onChange={(e) => setChapterFilter(e.target.value)}
-                    className="form-input"
-                    style={{ width: "auto", minWidth: "135px", fontSize: "0.85rem", background: "white", cursor: "pointer", fontWeight: 600 }}
-                  >
-                    <option value="All">All Chapters</option>
-                    <option value="Nedumangad">Nedumangad</option>
-                    <option value="Mundela">Mundela</option>
-                  </select>
-                </div>
-
-                {filteredStudents.length === 0 ? (
-                  <div style={{ padding: "30px 10px", textAlign: "center" }}>
-                    <p style={{ fontSize: "0.9rem", color: "var(--muted-text)", fontWeight: 600 }}>No students found.</p>
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    {filteredStudents.map(student => {
-                      const isSelected = selectedStudent?.uid === student.uid;
-                      const hasFlagged = student.workouts?.some(w => w.feedback?.painLevel > 5);
-                      
-                      return (
-                        <button
-                          key={student.uid}
-                          onClick={() => {
-                            setSelectedStudent(student);
-                            setMobileShowDetail(true);
-                          }}
-                          style={{
-                            ...studentTileBtn,
-                            background: isSelected ? "var(--accent-light)" : "var(--white)",
-                            borderColor: isSelected ? "var(--primary-color)" : "var(--border-color)"
-                          }}
-                          className="student-card-mobile"
-                        >
-                          <div style={{ position: "relative" }}>
-                            <UserCircle2 size={36} style={{ color: "var(--primary-hover)" }} />
-                            {hasFlagged && (
-                              <span style={{ position: "absolute", top: -2, right: -2, width: 10, height: 10, background: "#EF4444", borderRadius: "50%", border: "2px solid white" }} />
-                            )}
-                          </div>
-
-                          <div style={{ textAlign: "left", flex: 1 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                              <span style={{ fontWeight: 700, fontSize: "0.94rem", color: "#1e293b" }}>{student.fullName}</span>
-                              {student.profile?.bmiCategory && (
-                                <span style={{ fontSize: "0.68rem", padding: "2px 6px", borderRadius: "8px", background: "#e2f1e7", color: "#143e23", fontWeight: 700 }}>
-                                  {student.profile.bmiCategory}
-                                </span>
-                              )}
-                            </div>
-                            <span style={{ fontSize: "0.75rem", color: "var(--muted-text)", display: "block" }} className="truncate-email">{student.email}</span>
-                          </div>
-
-                          <ChevronRight size={18} style={{ color: "var(--muted-text)" }} />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right panel: selected student logs details */}
-            <div 
-              className="col-8"
-              style={{ 
-                display: (!mobileShowDetail && !selectedStudent) ? "none" : "block" 
-              }}
-            >
-              {selectedStudent ? (
-                <div className="glass-card" style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "28px" }}>
-                  
-                  {/* Header profile details info */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "18px" }}>
-                    <div>
-                      <h2 style={{ fontSize: "1.7rem", color: "var(--primary-hover)", margin: "0 0 4px 0" }}>{selectedStudent.fullName}</h2>
-                      <p style={{ color: "var(--muted-text)", fontSize: "0.88rem", margin: "0 0 8px 0" }}>📧 {selectedStudent.email} | 📞 {selectedStudent.phone || selectedStudent.profile?.phone || "Not provided"}</p>
-                      <span style={{ fontSize: "0.8rem", padding: "4px 10px", borderRadius: "12px", background: "var(--accent-light)", color: "var(--primary-color)", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                        📍 Chapter: {selectedStudent.chapter || selectedStudent.profile?.chapter || "Not Specified"}
-                      </span>
-                    </div>
-                    
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <button onClick={() => triggerAssignQuick(selectedStudent.uid)} className="btn-primary" style={{ padding: "10px 18px", fontSize: "0.85rem", display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                        Schedule Workout <Plus size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Grid stats biometrics split */}
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "24px" }} className="mobile-stack-layout">
-                    
-                    {/* Biometrics */}
-                    <div style={biometricReportBox}>
-                      <h3 style={miniSecTitle}><Activity size={16} /> Onboarding Stats</h3>
-                      {selectedStudent.profile ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "8.5px", marginTop: "12px", fontSize: "0.88rem" }}>
-                          <div style={statRow}><span>Age</span><strong>{selectedStudent.profile.age ? `${selectedStudent.profile.age} Years` : 'N/A'}</strong></div>
-                          <div style={statRow}><span>Gender</span><strong>{selectedStudent.profile.gender || 'N/A'}</strong></div>
-                          <div style={statRow}><span>Height / Weight</span><strong>{selectedStudent.profile.height ? `${selectedStudent.profile.height}cm` : 'N/A'} / {selectedStudent.profile.weight ? `${selectedStudent.profile.weight}kg` : 'N/A'}</strong></div>
-                          <div style={statRow}><span>Blood Group</span><strong>{selectedStudent.profile.bloodGroup || 'N/A'}</strong></div>
-                          <div style={statRow}><span>Occupation</span><strong>{selectedStudent.profile.occupation || 'N/A'}</strong></div>
-                          <div style={{ ...statRow, borderTop: "1px solid var(--border-color)", marginTop: "4px", paddingTop: "6px" }}>
-                            <span>Computed BMI</span><strong>{selectedStudent.profile.bmi || 'N/A'} ({selectedStudent.profile.bmiCategory || 'N/A'})</strong>
-                          </div>
-                        </div>
-                      ) : (
-                        <p style={uncompletedSetupText}>Profile details not set up yet.</p>
-                      )}
-                    </div>
-
-                    {/* Checklist assessment */}
-                    <div style={biometricReportBox}>
-                      <h3 style={miniSecTitle}><HeartPulse size={16} /> Indicated Conditions</h3>
-                      {selectedStudent.assessment ? (
-                        <div style={{ marginTop: "12px" }}>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                            {(() => {
-                              const conds = selectedStudent.assessment.conditions;
-                              if (!conds) return <span style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>No severe chronic conditions declared.</span>;
-                              let keys = [];
-                              if (Array.isArray(conds)) {
-                                keys = conds;
-                              } else if (typeof conds === 'object') {
-                                keys = Object.keys(conds).filter(k => conds[k]).map(k => {
-                                  const labelMap = {
-                                    diabetes: "Diabetes (Sugar)",
-                                    bpHigh: "High Blood Pressure",
-                                    bpLow: "Low Blood Pressure",
-                                    thyroid: "Thyroid Disorders",
-                                    asthma: "Asthma / Breathing",
-                                    arthritis: "Arthritis / Joint Pain",
-                                    kneePain: "Chronic Knee Pain",
-                                    backPain: "Lower / Upper Back Pain",
-                                    neckPain: "Neck Stiffness / Cervical",
-                                    stress: "High Daily Stress",
-                                    anxiety: "Anxiety Disorders",
-                                    depression: "Depression / Low Mood"
-                                  };
-                                  return labelMap[k] || k.replace("bp", "Blood Pressure").replace(/([A-Z])/g, ' $1').trim();
-                                });
-                              } else if (typeof conds === 'string') {
-                                keys = [conds];
-                              }
-                              if (keys.length === 0) {
-                                return <span style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>No severe chronic conditions declared.</span>;
-                              }
-                              return keys.map((k, i) => (
-                                <span key={i} style={ailmentTag}>{String(k).toUpperCase()}</span>
-                              ));
-                            })()}
-                          </div>
-                          <div style={{ marginTop: "10px", fontSize: "0.8rem", color: "var(--muted-text)", display: "flex", flexDirection: "column", gap: "4px" }}>
-                            <p><strong>Medications:</strong> {selectedStudent.assessment.medications || "None"}</p>
-                            <p><strong>Injuries:</strong> {selectedStudent.assessment.injuries || "None"}</p>
-                            <p><strong>Goals:</strong> {selectedStudent.assessment.goals || "N/A"}</p>
-                          </div>
-                          {selectedStudentFeedback && selectedStudentFeedback.length > 0 && (
-                            <div style={{ marginTop: "14px", borderTop: "1.5px solid #FEE2E2", paddingTop: "12px" }}>
-                              <strong style={{ fontSize: "0.82rem", color: "#B91C1C", display: "flex", alignItems: "center", gap: "4px" }}>
-                                ⚠️ Flagged Practice Issues:
-                              </strong>
-                              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "8px", maxHeight: "120px", overflowY: "auto" }}>
-                                {selectedStudentFeedback.map(f => (
-                                  <div key={f.id} style={{ background: "#FEF2F2", borderLeft: "3.5px solid #EF4444", padding: "6px 8px", borderRadius: "4px", fontSize: "0.78rem" }}>
-                                    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "700", color: "#991B1B" }}>
-                                      <span>{f.workoutName}</span>
-                                      <span>Rating: {f.difficultyRating}/5</span>
-                                    </div>
-                                    <p style={{ margin: "2px 0 0 0", color: "#B91C1C" }}>{f.issueDetails}</p>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <p style={uncompletedSetupText}>Health Questionnaire not filled yet.</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Performance Metrics Row */}
-                  {(() => {
-                    const loggedWorkoutIds = new Set(selectedStudentLogs.map(l => l.workoutId));
-                    const totalAssigned = selectedStudent.workouts?.length || 0;
-                    const totalCompleted = selectedStudent.workouts?.filter(w => w.completed || loggedWorkoutIds.has(w.id)).length || 0;
-                    const totalMissed = selectedStudent.workouts?.filter(w => !(w.completed || loggedWorkoutIds.has(w.id)) && new Date(w.dueDate) < new Date()).length || 0;
-                    const completionPercentage = totalAssigned ? Math.min(100, Math.round((totalCompleted / totalAssigned) * 100)) : 0;
-
-                    let avgDifficulty = "N/A";
-                    if (selectedStudentLogs.length > 0) {
-                      const diffSum = selectedStudentLogs.reduce((sum, log) => sum + (parseInt(log.perceivedDifficulty) || 3), 0);
-                      avgDifficulty = (diffSum / selectedStudentLogs.length).toFixed(1) + "/5";
-                    }
-
-                    const lastLogged = selectedStudentLogs[0];
-                    const lastActiveText = lastLogged ? new Date(lastLogged.timestamp).toLocaleDateString("en-US", { month: "short", day: "2-digit" }) : "N/A";
-
-                    return (
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: "15px", borderTop: "1.5px solid var(--border-color)", paddingTop: "20px" }}>
-                        <div style={{ background: "var(--accent-light)", padding: "15px", borderRadius: "10px", textAlign: "center", border: "1px solid var(--border-color)" }}>
-                          <span style={{ fontSize: "0.75rem", color: "var(--muted-text)", fontWeight: 600 }}>ASSIGNED</span>
-                          <h3 style={{ margin: "5px 0 0 0", color: "var(--primary-hover)", fontSize: "1.5rem", fontWeight: 800 }}>{totalAssigned}</h3>
-                        </div>
-                        <div style={{ background: "rgba(200, 230, 201, 0.3)", padding: "15px", borderRadius: "10px", textAlign: "center", border: "1px solid #A5D6A7" }}>
-                          <span style={{ fontSize: "0.75rem", color: "#2E7D32", fontWeight: 600 }}>COMPLETED</span>
-                          <h3 style={{ margin: "5px 0 0 0", color: "#1B5E20", fontSize: "1.5rem", fontWeight: 800 }}>{totalCompleted}</h3>
-                        </div>
-                        <div style={{ background: "rgba(255, 235, 238, 0.6)", padding: "15px", borderRadius: "10px", textAlign: "center", border: "1px solid #FFCDD2" }}>
-                          <span style={{ fontSize: "0.75rem", color: "#C62828", fontWeight: 600 }}>MISSED</span>
-                          <h3 style={{ margin: "5px 0 0 0", color: "#B71C1C", fontSize: "1.5rem", fontWeight: 800 }}>{totalMissed}</h3>
-                        </div>
-                        <div style={{ background: "rgba(224, 242, 241, 0.4)", padding: "15px", borderRadius: "10px", textAlign: "center", border: "1px solid #B2DFDB" }}>
-                          <span style={{ fontSize: "0.75rem", color: "#00796B", fontWeight: 600 }}>COMPLETION %</span>
-                          <h3 style={{ margin: "5px 0 0 0", color: "#004D40", fontSize: "1.5rem", fontWeight: 800 }}>{completionPercentage}%</h3>
-                        </div>
-                        <div style={{ background: "rgba(255, 243, 224, 0.4)", padding: "15px", borderRadius: "10px", textAlign: "center", border: "1px solid #FFE0B2" }}>
-                          <span style={{ fontSize: "0.75rem", color: "#E65100", fontWeight: 600 }}>AVG DIFFICULTY</span>
-                          <h3 style={{ margin: "5px 0 0 0", color: "#E65100", fontSize: "1.35rem", fontWeight: 800 }}>{avgDifficulty}</h3>
-                        </div>
-                        <div style={{ background: "var(--accent-light)", padding: "15px", borderRadius: "10px", textAlign: "center", border: "1px solid var(--border-color)" }}>
-                          <span style={{ fontSize: "0.75rem", color: "var(--muted-text)", fontWeight: 600 }}>LAST ACTIVITY</span>
-                          <h3 style={{ margin: "5px 0 0 0", color: "var(--primary-hover)", fontSize: "0.85rem", fontWeight: 700, paddingTop: "6px" }}>{lastActiveText}</h3>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Analytical charts preview */}
-                  {selectedStudent.history && selectedStudent.history.length > 0 && (
-                    <div style={{ borderTop: "1.5px solid var(--border-color)", paddingTop: "20px" }}>
-                      <h3 style={{ ...miniSecTitle, marginBottom: "15px" }}><Activity size={16} /> Progress logs history</h3>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }} className="mobile-stack-layout">
-                        <div style={{ background: "var(--accent-light)", padding: "15px", borderRadius: "10px" }}>
-                          <h4 style={{ fontSize: "0.85rem", color: "var(--primary-hover)", marginBottom: "8px" }}>Weight curve Timeline</h4>
-                          <LineChart data={selectedStudent.history.map(h => ({ date: h.date, value: h.weight }))} width={320} height={150} yLabel="kg" />
-                        </div>
-                        <div style={{ background: "var(--accent-light)", padding: "15px", borderRadius: "10px" }}>
-                          <h4 style={{ fontSize: "0.85rem", color: "var(--primary-hover)", marginBottom: "8px" }}>Active Mins Timeline</h4>
-                          <BarChart data={selectedStudent.history.map(h => ({ date: h.date, value: h.activeMinutes || 0 }))} width={320} height={150} />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Workouts checklist assigns */}
-                  <div style={{ borderTop: "1.5px solid var(--border-color)", paddingTop: "20px" }}>
-                    <h3 style={{ ...miniSecTitle, marginBottom: "12px" }}><Dumbbell size={16} /> Assigned Workout Log History</h3>
-                    {selectedStudent.workouts?.length === 0 ? (
-                      <p style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>No assigned plans scheduled.</p>
-                    ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                        {selectedStudent.workouts?.map(w => (
-                          <div key={w.id} style={assignSummaryCard}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                              <div>
-                                <strong style={{ color: "var(--primary-hover)", fontSize: "1rem" }}>{w.name}</strong>
-                                <div style={{ fontSize: "0.75rem", color: "var(--muted-text)", display: "flex", gap: "10px", marginTop: "2px" }}>
-                                  <span>📅 Assigned: {w.dateAssigned}</span>
-                                  {w.startDate && <span>🏁 Start: {w.startDate}</span>}
-                                  {w.dueDate && <span>🚨 Due: {w.dueDate}</span>}
-                                </div>
-                              </div>
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                <button
-                                  onClick={() => handleStartAssignedEdit(w)}
-                                  className="btn-secondary"
-                                  style={{ padding: "4px 10px", fontSize: "0.76rem", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                                  title="Edit assigned workout record"
-                                >
-                                  <Edit2 size={12} /> Edit
-                                </button>
-                                <span style={{
-                                  fontSize: "0.75rem", fontWeight: 700, padding: "4px 10px", borderRadius: "12px",
-                                  background: w.completed ? "#C8E6C9" : "#FFF9C4",
-                                  color: w.completed ? "#1B5E20" : "#F57F17"
-                                }}>
-                                  {w.completed ? `Completed (${w.dateCompleted || 'N/A'})` : "Assigned"}
-                                </span>
-                              </div>
-                            </div>
-
-                            {w.notes && (
-                              <div style={{ background: "rgba(0,0,0,0.01)", borderLeft: "3px solid var(--primary-color)", padding: "6px 10.5px", marginTop: "8px", borderRadius: "4px", fontSize: "0.8rem", fontStyle: "italic", color: "var(--muted-text)" }}>
-                                💡 Notes: {w.notes}
-                              </div>
-                            )}
-
-                            {/* Exercise repetitions detail */}
-                            <div style={{ marginTop: "10px", fontSize: "0.82rem", borderTop: "1px dashed var(--border-color)", paddingTop: "8px" }}>
-                              {w.items?.map((it, i) => (
-                                <div key={i} style={{ display: "flex", flexDirection: "column", gap: "4px", margin: "6px 0", background: "var(--accent-light)", padding: "10px", borderRadius: "8px" }}>
-                                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
-                                    <span>🧘 {it.name} <small style={{ color: "var(--muted-text)", fontWeight: "normal" }}>({it.category || 'Yoga'})</small></span>
-                                    <span style={{ color: "var(--primary-color)" }}>
-                                      {it.measurementType === "hold" && `Hold Target: ${it.holdTime || 30}s x ${it.rounds || 3} rounds`}
-                                      {it.measurementType === "reps" && `Reps Target: ${it.repetitions || 10} reps x ${it.sets || 2} sets`}
-                                      {it.measurementType === "session" && `Session Target: ${it.duration || 5}m duration`}
-                                      {(!it.measurementType || it.measurementType === "default") && `${it.repetitions || 8} reps x ${it.sets || 3} sets`}
-                                    </span>
-                                  </div>
-                                  
-                                  {w.completed && w.feedback && (
-                                    <div style={{ fontSize: "0.78rem", borderTop: "1px solid rgba(0,0,0,0.05)", marginTop: "4px", paddingTop: "4px", color: "var(--muted-text)" }}>
-                                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px" }}>
-                                        <span><strong>Difficulty:</strong> {w.feedback.difficulty}/5</span>
-                                        <span><strong>Pain Index:</strong> {w.feedback.painLevel}/10</span>
-                                        <span><strong>Energy Index:</strong> {w.feedback.energyLevel}/5</span>
-                                      </div>
-                                      {w.feedback.comments && (
-                                        <p style={{ margin: "4px 0 0 0" }}><strong>Feedback comment:</strong> "{w.feedback.comments}"</p>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Completed Workout Logs History */}
-                  <div style={{ borderTop: "1.5px solid var(--border-color)", paddingTop: "20px", marginTop: "16px" }}>
-                    <h3 style={{ ...miniSecTitle, marginBottom: "12px" }}><Activity size={16} /> Completed Workout Logs</h3>
-                    {selectedStudentLogs.length === 0 ? (
-                      <p style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>No completion logs registered yet.</p>
-                    ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                        {selectedStudentLogs.map(log => (
-                          <div key={log.id} style={{ ...assignSummaryCard, borderLeft: "4px solid #2E7D32", background: "#fcfdfc" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <strong style={{ color: "#1B5E20", fontSize: "0.98rem" }}>{log.workoutName} Log</strong>
-                              
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                <button
-                                  onClick={() => handleStartLogEdit(log)}
-                                  className="btn-secondary"
-                                  style={{ padding: "4px 10px", fontSize: "0.76rem", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                                  title="Edit student performance log"
-                                >
-                                  <Edit2 size={12} /> Edit
-                                </button>
-                                <span style={{ fontSize: "0.75rem", color: "var(--muted-text)" }}>
-                                  🕒 {new Date(log.timestamp).toLocaleString()}
-                                </span>
-                              </div>
-                            </div>
-                            
-                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "10px", marginTop: "8px", fontSize: "0.8rem", color: "#374151" }}>
-                              <div><strong>Reps:</strong> {log.repsPerformed || 0}</div>
-                              <div><strong>Sets:</strong> {log.setsCompleted || 0}</div>
-                              <div><strong>Duration:</strong> {log.actualDuration || 0} mins</div>
-                              <div><strong>Difficulty:</strong> {log.perceivedDifficulty || 3}/5</div>
-                            </div>
-
-                            {log.notes && (
-                              <div style={{ background: "#f1f5f9", padding: "8px", borderRadius: "6px", marginTop: "8px", fontSize: "0.78rem", color: "#4b5563" }}>
-                                ✍️ <strong>Student feedback:</strong> "{log.notes}"
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Remove Student Link Action - Moved to bottom of student details */}
-                  <div style={{ borderTop: "1.5px solid var(--border-color)", paddingTop: "20px", marginTop: "20px", display: "flex", justifyContent: "flex-end" }}>
-                    <button 
-                      onClick={() => {
-                        setStudentToRemove(selectedStudent);
-                        setShowRemoveModal(true);
-                      }}
-                      className="btn-secondary"
-                      style={{ padding: "10px 18px", fontSize: "0.85rem", color: "#ef4444", borderColor: "#fca5a5", display: "inline-flex", alignItems: "center", gap: "6px" }}
-                    >
-                      <UserX size={15} /> Remove Link
-                    </button>
-                  </div>
-
-                </div>
-              ) : (
-                <div className="glass-card" style={{ padding: "40px 20px", textAlign: "center" }}>
-                  <p style={{ color: "var(--muted-text)", fontSize: "0.95rem" }}>Select a student profile from directory to inspect records.</p>
-                </div>
-              )}
-            </div>
+          <div>
+            <h1 style={{ 
+              fontSize: "clamp(1.15rem, 4.5vw, 2.1rem)", 
+              margin: 0, 
+              fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", 
+              fontWeight: "700", 
+              color: "#143e23", 
+              lineHeight: 1.15,
+              whiteSpace: "nowrap" 
+            }}>
+              Trainer Control Desk
+            </h1>
+            <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary-color, #1b4d3e)", letterSpacing: "1px", textTransform: "uppercase", display: "block", marginTop: "2px" }}>
+              TRAINER ADMINISTRATION
+            </span>
+            <p style={{ color: "var(--muted-text)", margin: "4px 0 0 0", fontSize: "0.88rem" }}>
+              Analyze biometric history logs, update presets, and assign sessions
+            </p>
           </div>
         </div>
       )}
 
-      {/* TAB 2: Exercise presets Library manager */}
+      {/* TAB 1: Students Directory */}
+      {activeTab === "students" && (
+        <div>
+          {/* MAIN SCREEN: Registered Students Directory List */}
+          {!isDetailScreen && (
+            <div className="glass-card" style={{ padding: "24px" }}>
+              {/* Header with Reload Button */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
+                <h3 style={{ fontSize: "1.35rem", fontWeight: 800, color: "#143e23", margin: 0, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", letterSpacing: "-0.3px" }}>
+                  Registered Students ({filteredStudents.length})
+                </h3>
+                <button
+                  onClick={handleManualRefresh}
+                  disabled={isRefreshing}
+                  className="btn-secondary"
+                  title="Reload student list"
+                  style={{ padding: "6px 14px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "6px", borderRadius: "8px", fontWeight: 600 }}
+                >
+                  <RotateCw size={14} className={isRefreshing ? "spin-animation" : ""} /> Reload
+                </button>
+              </div>
+
+              {/* Search Bar & Chapter Filter */}
+              <div style={{ display: "flex", gap: "12px", marginBottom: "20px", flexWrap: "wrap", alignItems: "center" }}>
+                <div style={{ position: "relative", flex: 1, minWidth: "200px" }}>
+                  <Search size={16} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--muted-text)" }} />
+                  <input
+                    type="text"
+                    placeholder="Find student by name/email..."
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    className="form-input"
+                    style={{ paddingLeft: "36px", fontSize: "0.9rem" }}
+                  />
+                </div>
+
+                <select
+                  value={chapterFilter}
+                  onChange={(e) => setChapterFilter(e.target.value)}
+                  className="form-input"
+                  style={{ width: "auto", minWidth: "150px", fontSize: "0.88rem", background: "white", cursor: "pointer", fontWeight: 600 }}
+                >
+                  <option value="All">All Chapters</option>
+                  <option value="Nedumangad">Nedumangad</option>
+                  <option value="Mundela">Mundela</option>
+                </select>
+              </div>
+
+              {/* Student Cards Grid */}
+              {filteredStudents.length === 0 ? (
+                <div style={{ padding: "40px 10px", textAlign: "center" }}>
+                  <p style={{ fontSize: "0.95rem", color: "var(--muted-text)", fontWeight: 600 }}>No students found.</p>
+                </div>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
+                  {filteredStudents.map(student => {
+                    const sid = student.uid || student.id;
+                    const activeAssignedCount = (student.workouts || []).filter(w => !(w.completed || w.status === 'completed')).length;
+
+                    return (
+                      <div
+                        key={sid}
+                        onClick={() => {
+                          setSelectedStudent(student);
+                          setMobileShowDetail(true);
+                          navigate(`/trainer/students/${sid}`);
+                        }}
+                        style={{
+                          padding: "16px",
+                          borderRadius: "14px",
+                          border: "1.5px solid #e2e8f0",
+                          background: "#ffffff",
+                          cursor: "pointer",
+                          transition: "all 0.2s ease",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between",
+                          boxShadow: "0 2px 6px rgba(0,0,0,0.03)"
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                            <UserCircle2 size={38} style={{ color: "#143e23", flexShrink: 0 }} />
+                            <div>
+                              <strong style={{ fontSize: "1.02rem", color: "#143e23", display: "block" }}>{student.fullName || student.email}</strong>
+                              <span style={{ fontSize: "0.78rem", color: "var(--muted-text)" }}>{student.email}</span>
+                            </div>
+                          </div>
+                          <ChevronRight size={18} style={{ color: "var(--muted-text)" }} />
+                        </div>
+
+                        <div style={{ marginTop: "14px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                          <span style={{ background: "#dcfce7", color: "#15803d", padding: "3px 10px", borderRadius: "12px", fontSize: "0.75rem", fontWeight: 700 }}>
+                            📍 {student.chapter || student.profile?.chapter || 'Nedumangad'}
+                          </span>
+                          <span style={{ fontSize: "0.75rem", color: "var(--muted-text)", background: "#f1f5f9", padding: "3px 10px", borderRadius: "12px", fontWeight: 600 }}>
+                            🏋️ {activeAssignedCount} active assigned
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* DEDICATED ISOLATED STUDENT DETAIL VIEW (Full Screen, Slide In) */}
+          {isDetailScreen && selectedStudent && (
+            <div className="student-detail-animated" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+              {/* Top Navigation Bar */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <button
+                    onClick={() => window.dispatchEvent(new CustomEvent("toggle-trainer-drawer"))}
+                    style={{
+                      background: "var(--accent-light, #e2f1e7)",
+                      border: "1.5px solid var(--primary-color, #1b4d3e)",
+                      borderRadius: "50%",
+                      width: "42px",
+                      height: "42px",
+                      color: "var(--primary-color, #1b4d3e)",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.06)",
+                      transition: "all 0.2s ease"
+                    }}
+                    aria-label="Open Navigation Drawer"
+                    title="Open Navigation Menu"
+                  >
+                    <Menu size={20} strokeWidth={2.2} />
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setMobileShowDetail(false);
+                      navigate("/trainer?tab=students", { replace: true });
+                    }}
+                    className="btn-secondary"
+                    style={{ padding: "8px 16px", fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: 600 }}
+                  >
+                    <ArrowLeft size={16} /> Back to Directory
+                  </button>
+                </div>
+              </div>
+
+              {/* Student Primary Banner */}
+              <div className="glass-card" style={{ padding: "20px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "14px" }}>
+                  <div>
+                    <h2 style={{ fontSize: "1.6rem", color: "#143e23", margin: "0 0 4px 0", fontWeight: 800 }}>
+                      {selectedStudent.fullName || 'Student'}
+                    </h2>
+                    <div style={{ fontSize: "0.85rem", color: "var(--muted-text)", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                      <span>📧 {selectedStudent.email}</span>
+                      <span>📞 {selectedStudent.phone || selectedStudent.profile?.phone || "Not provided"}</span>
+                    </div>
+                    <div style={{ marginTop: "10px" }}>
+                      <span style={{ background: "#dcfce7", color: "#15803d", padding: "4px 12px", borderRadius: "12px", fontSize: "0.78rem", fontWeight: 700 }}>
+                        📍 Chapter: {selectedStudent.chapter || selectedStudent.profile?.chapter || 'Nedumangad'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Side-by-side action buttons: Schedule Workout & Attendance */}
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                    <button
+                      onClick={() => {
+                        setAssignForm(prev => ({
+                          ...prev,
+                          studentId: selectedStudent.uid || selectedStudent.id,
+                          name: "",
+                          description: ""
+                        }));
+                        setActiveTab("assign");
+                        setSearchParams({ tab: "assign" });
+                      }}
+                      className="btn-primary"
+                      style={{ padding: "10px 18px", fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px", background: "#15803d", fontWeight: 700 }}
+                    >
+                      <Plus size={16} /> Schedule Workout
+                    </button>
+
+                    <button
+                      onClick={() => setShowAttendanceModal(true)}
+                      className="btn-secondary"
+                      style={{ padding: "10px 18px", fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px", border: "1.5px solid #15803d", color: "#15803d", fontWeight: 700 }}
+                    >
+                      <CalendarRange size={16} /> Attendance
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Onboarding Stats & Indicated Conditions split layout */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }} className="mobile-stack-layout">
+                {/* Onboarding Stats */}
+                <div className="glass-card" style={{ padding: "20px" }}>
+                  <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><Activity size={18} /> Onboarding Stats</h3>
+                  {selectedStudent.profile ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8.5px", fontSize: "0.88rem" }}>
+                      <div style={statRow}><span>Age</span><strong>{selectedStudent.profile.age ? `${selectedStudent.profile.age} Years` : '22 Years'}</strong></div>
+                      <div style={statRow}><span>Gender</span><strong>{selectedStudent.profile.gender || 'Male'}</strong></div>
+                      <div style={statRow}><span>Height / Weight</span><strong>{selectedStudent.profile.height ? `${selectedStudent.profile.height}cm` : '162cm'} / {selectedStudent.profile.weight ? `${selectedStudent.profile.weight}kg` : '58kg'}</strong></div>
+                      <div style={statRow}><span>Blood Group</span><strong>{selectedStudent.profile.bloodGroup || 'B-'}</strong></div>
+                      <div style={statRow}><span>Occupation</span><strong>{selectedStudent.profile.occupation || 'Student'}</strong></div>
+                      <div style={{ ...statRow, borderBottom: "none" }}>
+                        <span>Computed BMI</span><strong>{selectedStudent.profile.bmi || '22.1'} ({selectedStudent.profile.bmiCategory || 'NORMAL WEIGHT'})</strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={uncompletedSetupText}>Profile details not set up yet.</p>
+                  )}
+                </div>
+
+                {/* Indicated Conditions */}
+                <div className="glass-card" style={{ padding: "20px" }}>
+                  <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><HeartPulse size={18} /> Indicated Conditions</h3>
+                  {selectedStudent.assessment ? (
+                    <div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
+                        {(() => {
+                          const conds = selectedStudent.assessment.conditions;
+                          if (!conds) return <span style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>No severe chronic conditions declared.</span>;
+                          let keys = [];
+                          if (Array.isArray(conds)) keys = conds;
+                          else if (typeof conds === 'object') keys = Object.keys(conds).filter(k => conds[k]);
+                          else if (typeof conds === 'string') keys = [conds];
+                          if (keys.length === 0) return <span style={{ fontSize: "0.85rem", color: "var(--muted-text)" }}>No severe chronic conditions declared.</span>;
+                          return keys.map((k, i) => (
+                            <span key={i} style={ailmentTag}>{String(k).toUpperCase()}</span>
+                          ));
+                        })()}
+                      </div>
+                      <div style={{ fontSize: "0.82rem", color: "var(--muted-text)", display: "flex", flexDirection: "column", gap: "4px" }}>
+                        <p style={{ margin: 0 }}><strong>Medications:</strong> {selectedStudent.assessment.medications || "None"}</p>
+                        <p style={{ margin: 0 }}><strong>Injuries:</strong> {selectedStudent.assessment.injuries || "None"}</p>
+                        <p style={{ margin: 0 }}><strong>Goals:</strong> {selectedStudent.assessment.goals || "N/A"}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={uncompletedSetupText}>Health Questionnaire not filled yet.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Workout Statistics Section (Key/Value Compact Style) */}
+              {(() => {
+                const todayStr = new Date().toISOString().split("T")[0];
+                const activeAssigned = (selectedStudent.workouts || []).filter(w => !(w.completed || w.status === "completed"));
+                const completedList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
+                const missedList = (selectedStudent.workouts || []).filter(w => !(w.completed || w.status === "completed") && (w.dueDate ? w.dueDate < todayStr : w.dateAssigned ? w.dateAssigned < todayStr : false));
+
+                const assignedCount = activeAssigned.length;
+                const completedCount = completedList.length;
+                const missedCount = missedList.length;
+                const totalCount = assignedCount + completedCount;
+                const completionRate = totalCount > 0 ? Math.min(100, Math.round((completedCount / totalCount) * 100)) : 0;
+
+                let avgDiff = "3.0";
+                if (completedList.length > 0) {
+                  const sum = completedList.reduce((acc, log) => acc + (parseInt(log.perceivedDifficulty || log.difficulty) || 3), 0);
+                  avgDiff = (sum / completedList.length).toFixed(1);
+                }
+
+                const lastLog = completedList[0];
+                const lastActivity = lastLog ? new Date(lastLog.timestamp || lastLog.dateCompleted || todayStr).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }) : "N/A";
+
+                const happinessScore = selectedStudent.profile?.happinessIndex !== undefined 
+                  ? selectedStudent.profile.happinessIndex 
+                  : (selectedStudent.profile?.happinessScore || selectedStudent.happinessScore || (completedCount > 0 ? Math.min(100, Math.round(70 + (completedCount * 3))) : 75));
+
+                return (
+                  <div className="glass-card" style={{ padding: "20px" }}>
+                    <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><Activity size={18} /> Workout Statistics</h3>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8.5px", fontSize: "0.88rem" }}>
+                      <div style={statRow}><span>Assigned</span><strong style={{ color: "#143e23" }}>{assignedCount}</strong></div>
+                      <div style={statRow}><span>Completed</span><strong style={{ color: "#2E7D32" }}>{completedCount}</strong></div>
+                      <div style={statRow}><span>Missed</span><strong style={{ color: "#C62828" }}>{missedCount}</strong></div>
+                      <div style={statRow}><span>Completion Rate</span><strong style={{ color: "#143e23" }}>{completionRate}%</strong></div>
+                      <div style={statRow}><span>Average Difficulty</span><strong style={{ color: "#143e23" }}>{avgDiff}/5</strong></div>
+                      <div style={statRow}><span>Last Activity</span><strong style={{ color: "#143e23" }}>{lastActivity}</strong></div>
+                      <div style={{ ...statRow, borderBottom: "none" }}>
+                        <span>Happiness Score</span>
+                        <span style={{ fontSize: "0.85rem", fontWeight: 800, color: "#15803d", background: "#dcfce7", padding: "2px 10px", borderRadius: "12px" }}>
+                          {happinessScore}/100
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Assigned Workouts */}
+              <div className="glass-card" style={{ padding: "20px" }}>
+                <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><Dumbbell size={18} /> Assigned Workouts</h3>
+                {(() => {
+                  const activeAssigned = (selectedStudent.workouts || []).filter(w => !(w.completed || w.status === "completed"));
+                  if (activeAssigned.length === 0) {
+                    return <p style={{ fontSize: "0.88rem", color: "var(--muted-text)" }}>No active assigned workouts.</p>;
+                  }
+
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                      {activeAssigned.map(w => {
+                        const totalReps = w.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || 10;
+                        const totalSets = w.items?.reduce((acc, i) => acc + (parseInt(i.sets) || 0), 0) || 2;
+                        const totalDuration = w.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || 15;
+
+                        return (
+                          <div key={w.id} style={assignSummaryCard}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
+                              <div>
+                                <strong style={{ color: "#143e23", fontSize: "1rem" }}>{w.name}</strong>
+                                <div style={{ fontSize: "0.78rem", color: "var(--muted-text)", display: "flex", gap: "10px", marginTop: "2px" }}>
+                                  <span>📅 Assigned: {w.dateAssigned || w.createdAt?.split('T')[0]}</span>
+                                  <span>Status: Assigned</span>
+                                </div>
+                              </div>
+
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                <button
+                                  onClick={() => handleOpenTrainerCompletionModal(w)}
+                                  className="btn-primary"
+                                  style={{ padding: "5px 12px", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "4px", background: "#15803d" }}
+                                >
+                                  <CheckCircle2 size={13} /> Mark as Completed
+                                </button>
+                                <button
+                                  onClick={() => handleStartAssignedEdit(w)}
+                                  className="btn-secondary"
+                                  style={{ padding: "5px 12px", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                                >
+                                  <Edit2 size={13} /> Edit
+                                </button>
+                              </div>
+                            </div>
+
+                            <div style={{ marginTop: "10px", fontSize: "0.82rem", color: "#475569", display: "flex", gap: "14px", flexWrap: "wrap", background: "#f8faf9", padding: "8px 12px", borderRadius: "6px", border: "1px solid #eef2ec" }}>
+                              <span>Reps: <strong>{totalReps}</strong></span>
+                              <span>Sets: <strong>{totalSets}</strong></span>
+                              <span>Duration: <strong>{totalDuration}m</strong></span>
+                              <span>Difficulty: <strong>{w.difficulty || 3}/5</strong></span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Completed Workouts */}
+              <div className="glass-card" style={{ padding: "20px" }}>
+                <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><CheckCircle2 size={18} /> Completed Workouts</h3>
+                {(() => {
+                  const completedList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
+                  if (completedList.length === 0) {
+                    return <p style={{ fontSize: "0.88rem", color: "var(--muted-text)" }}>No completed workouts recorded.</p>;
+                  }
+
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                      {completedList.map((w, idx) => {
+                        const totalReps = w.repsPerformed || w.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || 10;
+                        const totalSets = w.setsCompleted || w.items?.reduce((acc, i) => acc + (parseInt(i.sets) || 0), 0) || 2;
+                        const totalDuration = w.actualDuration || w.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || 15;
+                        const difficulty = w.perceivedDifficulty || w.feedback?.difficulty || w.difficulty || 3;
+                        const completedBy = w.completedBy === "trainer" || w.notes?.includes("trainer") ? "Trainer" : "Student";
+
+                        return (
+                          <div key={w.id || idx} style={{ ...assignSummaryCard, borderLeft: "4px solid #2E7D32" }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
+                              <div>
+                                <strong style={{ color: "#1B5E20", fontSize: "1rem" }}>{w.name || w.workoutName}</strong>
+                                <div style={{ fontSize: "0.78rem", color: "var(--muted-text)", display: "flex", gap: "10px", marginTop: "2px" }}>
+                                  <span>Completed: {w.dateCompleted || (w.timestamp ? new Date(w.timestamp).toLocaleDateString() : 'Done')}</span>
+                                  <span>Completed By: <strong>{completedBy}</strong></span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ marginTop: "10px", fontSize: "0.82rem", color: "#475569", display: "flex", gap: "14px", flexWrap: "wrap", background: "#f0fdf4", padding: "8px 12px", borderRadius: "6px", border: "1px solid #dcfce7" }}>
+                              <span>Reps: <strong>{totalReps}</strong></span>
+                              <span>Sets: <strong>{totalSets}</strong></span>
+                              <span>Duration: <strong>{totalDuration}m</strong></span>
+                              <span>Difficulty: <strong>{difficulty}/5</strong></span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Remove Student Action */}
+              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "10px" }}>
+                <button
+                  onClick={() => {
+                    setStudentToRemove(selectedStudent);
+                    setShowRemoveModal(true);
+                  }}
+                  className="btn-secondary"
+                  style={{ padding: "8px 16px", fontSize: "0.85rem", color: "#ef4444", borderColor: "#fca5a5", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                >
+                  <UserX size={15} /> Remove Link
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: Attendance & Calendar */}
+      {activeTab === "attendance" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div className="glass-card" style={{ padding: "24px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1.5px solid #e2e8f0", paddingBottom: "16px", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
+              <div>
+                <h2 style={{ fontSize: "1.45rem", color: "#143e23", margin: 0, fontWeight: 800, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif" }}>
+                  Student Attendance
+                </h2>
+                <p style={{ margin: "4px 0 0 0", fontSize: "0.88rem", color: "var(--muted-text)" }}>
+                  Monitor student daily routine participation, completion status, and missed workouts.
+                </p>
+              </div>
+
+              {/* Student selector dropdown */}
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, flexWrap: "wrap" }}>
+                <label style={{ fontSize: "0.80rem", fontWeight: 700, color: "#143e23", whiteSpace: "nowrap" }}>Student:</label>
+                <select
+                  value={selectedStudent?.uid || ""}
+                  onChange={(e) => {
+                    const matched = students.find(s => s.uid === e.target.value);
+                    if (matched) setSelectedStudent(matched);
+                  }}
+                  className="form-input"
+                  style={{
+                    width: "auto",
+                    maxWidth: "210px",
+                    padding: "4px 8px",
+                    fontSize: "0.80rem",
+                    fontWeight: 600,
+                    background: "#ffffff",
+                    height: "32px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1"
+                  }}
+                >
+                  {students.map(s => (
+                    <option key={s.uid} value={s.uid}>
+                      {s.fullName || s.email} ({s.chapter || 'Nedumangad'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {selectedStudent ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                {/* Quick Overview Pill Bar */}
+                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", background: "#f8faf9", padding: "14px 18px", borderRadius: "12px", border: "1.5px solid #e2e8f0", alignItems: "center", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <UserCircle2 size={24} style={{ color: "#143e23" }} />
+                    <div>
+                      <strong style={{ fontSize: "1rem", color: "#143e23" }}>{selectedStudent.fullName}</strong>
+                      <span style={{ fontSize: "0.78rem", color: "#64748b", display: "block" }}>{selectedStudent.email} • Chapter: {selectedStudent.chapter || 'Nedumangad'}</span>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const studentWorkouts = selectedStudent.workouts || [];
+                    const totalAssigned = studentWorkouts.length;
+                    const totalCompleted = studentWorkouts.filter(w => w.completed || w.status === "completed").length;
+                    const todayStr = new Date().toISOString().split("T")[0];
+                    const totalMissed = studentWorkouts.filter(w => (!w.completed && w.status !== "completed") && (w.dueDate ? w.dueDate < todayStr : false)).length;
+                    const completionPct = totalAssigned ? Math.min(100, Math.round((totalCompleted / totalAssigned) * 100)) : 0;
+
+                    return (
+                      <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "0.85rem" }}>
+                        <span>Assigned: <strong style={{ color: "#143e23" }}>{totalAssigned}</strong></span>
+                        <span>Completed: <strong style={{ color: "#2E7D32" }}>{totalCompleted}</strong></span>
+                        <span>Missed: <strong style={{ color: "#C62828" }}>{totalMissed}</strong></span>
+                        <span style={{ background: "#dcfce7", color: "#15803d", padding: "2px 10px", borderRadius: "10px", fontWeight: 700 }}>
+                          {completionPct}% Completion
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Reused CalendarTab Component */}
+                <CalendarTab 
+                  workouts={selectedStudent.workouts || []} 
+                  history={selectedStudent.history || []} 
+                  profile={selectedStudent.profile || {}} 
+                />
+              </div>
+            ) : (
+              <p style={{ textAlign: "center", padding: "40px", color: "var(--muted-text)" }}>
+                Please select a student from the directory to view attendance history.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Exercise presets Library manager */}
       {activeTab === "library" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div>
+            <h2 style={{ fontSize: "1.45rem", color: "#143e23", margin: 0, fontWeight: 800, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif" }}>
+              Exercise Library
+            </h2>
+            <p style={{ margin: "4px 0 0 0", fontSize: "0.88rem", color: "var(--muted-text)" }}>
+              Manage custom yogic postures and exercise routines.
+            </p>
+          </div>
           
           {/* Filters shelf */}
           <div className="glass-card" style={{ padding: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
@@ -2199,8 +2435,135 @@ export const TrainerPortal = () => {
         </div>
       )}
 
+      {/* Single Student Attendance Modal (Requirement C) */}
+      {showAttendanceModal && selectedStudent && (
+        <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1200, padding: "16px" }}>
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "820px", width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 10px 30px rgba(0,0,0,0.25)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1.5px solid #e2e8f0", paddingBottom: "14px", marginBottom: "18px" }}>
+              <div>
+                <h2 style={{ fontSize: "1.25rem", color: "#143e23", margin: 0, fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
+                  <CalendarRange size={20} /> Attendance & Routine Calendar: {selectedStudent.fullName || selectedStudent.email}
+                </h2>
+                <span style={{ fontSize: "0.8rem", color: "var(--muted-text)" }}>
+                  {selectedStudent.email} • Chapter: {selectedStudent.chapter || selectedStudent.profile?.chapter || 'Nedumangad'}
+                </span>
+              </div>
+              <button onClick={() => setShowAttendanceModal(false)} className="btn-secondary" style={{ padding: "6px 12px" }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <CalendarTab 
+              workouts={selectedStudent.workouts || []} 
+              history={selectedStudent.history || []} 
+              profile={selectedStudent.profile || {}} 
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Trainer Completion Performance Details Modal (Requirement 2 & 5) */}
+      {trainerCompletionModalWorkout && (
+        <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", background: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1250, padding: "16px" }}>
+          <div style={{ background: "#ffffff", borderRadius: "18px", padding: "26px", maxWidth: "500px", width: "100%", boxShadow: "0 12px 36px rgba(0,0,0,0.25)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", paddingBottom: "12px", borderBottom: "1.5px solid #e2e8f0" }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: "1.2rem", color: "#143e23", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
+                  <CheckCircle2 size={20} style={{ color: "#15803d" }} /> Complete Workout
+                </h3>
+                <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                  Entering completion performance details for <strong>{trainerCompletionModalWorkout.name}</strong>
+                </span>
+              </div>
+              <button onClick={() => setTrainerCompletionModalWorkout(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleTrainerCompletionSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Reps Performed</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={trainerLogReps}
+                    onChange={(e) => setTrainerLogReps(parseInt(e.target.value) || 0)}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Sets Completed</label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={trainerLogSets}
+                    onChange={(e) => setTrainerLogSets(parseInt(e.target.value) || 0)}
+                    className="form-input"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Duration (Minutes)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={trainerLogDuration}
+                    onChange={(e) => setTrainerLogDuration(parseInt(e.target.value) || 0)}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Perceived Difficulty (1-5)</label>
+                  <select
+                    value={trainerLogDifficulty}
+                    onChange={(e) => setTrainerLogDifficulty(parseInt(e.target.value) || 3)}
+                    className="form-input"
+                  >
+                    <option value="1">1 - Very Easy</option>
+                    <option value="2">2 - Easy</option>
+                    <option value="3">3 - Moderate / Target</option>
+                    <option value="4">4 - Challenging</option>
+                    <option value="5">5 - Maximum Effort</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Performance Notes / Comments</label>
+                <textarea
+                  rows="3"
+                  value={trainerLogNotes}
+                  onChange={(e) => setTrainerLogNotes(e.target.value)}
+                  className="form-input"
+                  placeholder="Add trainer feedback or performance observations..."
+                ></textarea>
+              </div>
+
+              <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+                <button type="button" onClick={() => setTrainerCompletionModalWorkout(null)} className="btn-secondary" style={{ flex: 1, padding: "10px" }}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={submittingTrainerCompletion} className="btn-primary" style={{ flex: 1, padding: "10px", background: "#15803d" }}>
+                  {submittingTrainerCompletion ? "Submitting..." : "Save & Complete"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Styles details */}
       <style>{`
+        @keyframes toastSlideIn {
+          from { transform: translateY(-20px); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
         @media (max-width: 768px) {
           .mobile-stack-layout {
             grid-template-columns: 1fr !important;

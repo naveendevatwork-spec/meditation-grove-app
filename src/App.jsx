@@ -1,6 +1,7 @@
 import React from "react";
 import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
 import { Navbar } from "./components/Navbar";
 
 // Pages
@@ -15,12 +16,73 @@ import { TrainerPortal } from "./pages/TrainerPortal";
 
 import { useLocation } from "react-router-dom";
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error("ErrorBoundary caught an error:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: "40px", textAlign: "center", minHeight: "60vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+          <h2 style={{ color: "#143e23", marginBottom: "12px" }}>Portal Sync Notice</h2>
+          <p style={{ color: "var(--muted-text)", maxWidth: "450px", fontSize: "0.95rem", lineHeight: "1.5" }}>
+            The application experienced a temporary sync reset. Please reload to restore session.
+          </p>
+          <button 
+            onClick={() => {
+              this.setState({ hasError: false, error: null });
+              window.location.hash = "#/auth?mode=login";
+              window.location.reload();
+            }} 
+            className="btn-primary" 
+            style={{ marginTop: "20px", padding: "10px 24px" }}
+          >
+            Refresh Platform
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// LandingRoute skips landing page for authenticated users and redirects to appropriate dashboard
+const LandingRoute = () => {
+  const { currentUser } = useAuth();
+
+  if (currentUser) {
+    if (currentUser.role === "trainer") {
+      return <Navigate to="/trainer" replace />;
+    }
+    if (currentUser.role === "student" && !currentUser.registrationCompleted) {
+      return <Navigate to="/onboarding" replace />;
+    }
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <LandingPage />;
+};
+
 // Guard for Normal Authorized Student Views
 const ProtectedRoute = ({ children }) => {
   const { currentUser } = useAuth();
   
   if (!currentUser) return <Navigate to="/auth?mode=login" replace />;
   
+  if (currentUser.role === "trainer") {
+    return <Navigate to="/trainer" replace />;
+  }
+
   if (currentUser.role === "student" && !currentUser.registrationCompleted) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -32,7 +94,9 @@ const ProtectedRoute = ({ children }) => {
 const TrainerRoute = ({ children }) => {
   const { currentUser } = useAuth();
 
-  if (!currentUser || currentUser.role !== "trainer") return <Navigate to="/" replace />;
+  if (!currentUser) return <Navigate to="/auth?mode=login" replace />;
+
+  if (currentUser.role !== "trainer") return <Navigate to="/dashboard" replace />;
 
   return children;
 };
@@ -77,34 +141,13 @@ const AppContent = () => {
     document.title = "Smile";
   }, []);
 
-  if (isDashboard) {
-    return (
-      <div className="dashboard-root-layout">
-        <Navbar />
-        <div className="dashboard-main-container">
-          <Routes>
-            <Route 
-              path="/dashboard" 
-              element={
-                <ProtectedRoute>
-                  <StudentDashboard />
-                </ProtectedRoute>
-              } 
-            />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="standard-root-layout">
+    <div className={isDashboard ? "dashboard-root-layout" : "standard-root-layout"}>
       <Navbar />
-      <main className="app-main-content">
+      <main className={isDashboard ? "dashboard-main-container" : "app-main-content"}>
         <Routes>
           {/* Guest page */}
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={<LandingRoute />} />
           <Route path="/auth" element={<Auth />} />
 
           {/* Onboarding steps */}
@@ -126,6 +169,14 @@ const AppContent = () => {
           />
 
           {/* Student pages */}
+          <Route 
+            path="/dashboard" 
+            element={
+              <ProtectedRoute>
+                <StudentDashboard />
+              </ProtectedRoute>
+            } 
+          />
           <Route 
             path="/workouts" 
             element={
@@ -152,6 +203,14 @@ const AppContent = () => {
               </TrainerRoute>
             } 
           />
+          <Route 
+            path="/trainer/students/:studentId" 
+            element={
+              <TrainerRoute>
+                <TrainerPortal />
+              </TrainerRoute>
+            } 
+          />
 
           {/* Fallback route */}
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -164,7 +223,11 @@ const AppContent = () => {
 function App() {
   return (
     <HashRouter>
-      <AppContent />
+      <ToastProvider>
+        <ErrorBoundary>
+          <AppContent />
+        </ErrorBoundary>
+      </ToastProvider>
     </HashRouter>
   );
 }

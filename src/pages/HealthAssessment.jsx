@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { dataService } from "../services/dataService";
 import { HeartPulse, Notebook, Save } from "lucide-react";
 
 export const HealthAssessment = () => {
   const { currentUser, syncLocalSession } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   // Redirect if user logs out or is of incorrect type
@@ -94,7 +96,7 @@ export const HealthAssessment = () => {
           registrationCompleted: true
         });
       }
-      alert("🧘 Wellness & Health Assessment saved securely! Accessing dashboard...");
+      showToast("Health assessment saved");
       navigate("/dashboard");
     } catch (error) {
       console.error("Save health data error:", error);

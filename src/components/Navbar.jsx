@@ -55,22 +55,55 @@ export const Navbar = () => {
 
   // Hardware Back Button (Android Capacitor) & Escape Key handler
   useEffect(() => {
+    const handleHwBack = (e) => {
+      if (studentDrawerOpen || trainerDrawerOpen || mobileMenuOpen) {
+        e.preventDefault();
+        setStudentDrawerOpen(false);
+        setTrainerDrawerOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("hardware-back", handleHwBack);
+
     let backListener;
     const setupBackListener = async () => {
       try {
         backListener = await CapApp.addListener("backButton", () => {
-          if (studentDrawerOpen || trainerDrawerOpen || mobileMenuOpen) {
-            setStudentDrawerOpen(false);
-            setTrainerDrawerOpen(false);
-            setMobileMenuOpen(false);
-          } else if (location.pathname !== "/" && location.pathname !== "/dashboard" && location.pathname !== "/trainer") {
-            navigate(-1);
-          } else {
+          // 1. Dispatch custom hardware-back event so open modals/drawers close first
+          const hwBackEvent = new CustomEvent("hardware-back", { cancelable: true });
+          const handled = !window.dispatchEvent(hwBackEvent);
+
+          if (handled) {
+            return;
+          }
+
+          // 2. Determine current path and tab parameter
+          const pathname = location.pathname;
+          const searchParams = new URLSearchParams(location.search);
+          const tab = searchParams.get("tab");
+
+          // Identify Root Dashboards
+          const isStudentRoot = (pathname === "/dashboard" || pathname === "/dashboard/") && (!tab || tab === "dashboard");
+          const isTrainerRoot = (pathname === "/trainer" || pathname === "/trainer/") && (!tab || tab === "students") && !pathname.includes("/students/");
+
+          if (isStudentRoot || isTrainerRoot || pathname === "/" || pathname === "/auth") {
             CapApp.exitApp();
+          } else {
+            // Inner screen or child section -> return to root dashboard or parent directory
+            if (pathname.includes("/trainer/students/")) {
+              navigate("/trainer?tab=students", { replace: true });
+            } else if (pathname === "/dashboard" && tab && tab !== "dashboard") {
+              navigate("/dashboard", { replace: true });
+            } else if (pathname === "/trainer" && tab && tab !== "students") {
+              navigate("/trainer?tab=students", { replace: true });
+            } else {
+              navigate(-1);
+            }
           }
         });
       } catch (e) {
-        // Web fallback
+        // Web environment fallback
       }
     };
 
@@ -78,21 +111,26 @@ export const Navbar = () => {
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
-        setStudentDrawerOpen(false);
-        setTrainerDrawerOpen(false);
-        setMobileMenuOpen(false);
+        const hwBackEvent = new CustomEvent("hardware-back", { cancelable: true });
+        const handled = !window.dispatchEvent(hwBackEvent);
+        if (!handled) {
+          setStudentDrawerOpen(false);
+          setTrainerDrawerOpen(false);
+          setMobileMenuOpen(false);
+        }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      window.removeEventListener("hardware-back", handleHwBack);
       if (backListener && typeof backListener.remove === "function") {
         backListener.remove();
       }
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [studentDrawerOpen, trainerDrawerOpen, mobileMenuOpen, location.pathname, navigate]);
+  }, [studentDrawerOpen, trainerDrawerOpen, mobileMenuOpen, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     let ticking = false;
@@ -118,8 +156,8 @@ export const Navbar = () => {
       setStudentDrawerOpen(false);
       setTrainerDrawerOpen(false);
       setMobileMenuOpen(false);
+      navigate("/auth?mode=login", { replace: true });
       await logout();
-      navigate("/auth?mode=login");
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -130,19 +168,37 @@ export const Navbar = () => {
   const activeTab = searchParams.get("tab") || (isTrainerPortal ? "students" : "dashboard");
 
   const handleStudentNav = (tabId) => {
+    const isCurrentRoot = !searchParams.get("tab") || searchParams.get("tab") === "dashboard";
+    const isNewRoot = tabId === "dashboard";
+
     if (isStudentDashboard) {
-      setSearchParams({ tab: tabId });
+      if (isCurrentRoot) {
+        setSearchParams(isNewRoot ? {} : { tab: tabId });
+      } else if (isNewRoot) {
+        setSearchParams({}, { replace: true });
+      } else {
+        setSearchParams({ tab: tabId }, { replace: true });
+      }
     } else {
-      navigate(`/dashboard?tab=${tabId}`);
+      navigate(isNewRoot ? "/dashboard" : `/dashboard?tab=${tabId}`);
     }
     setStudentDrawerOpen(false);
   };
 
   const handleTrainerNav = (tabId) => {
+    const isCurrentRoot = !searchParams.get("tab") || searchParams.get("tab") === "students";
+    const isNewRoot = tabId === "students";
+
     if (location.pathname === "/trainer") {
-      setSearchParams({ tab: tabId });
+      if (isCurrentRoot) {
+        setSearchParams(isNewRoot ? {} : { tab: tabId });
+      } else if (isNewRoot) {
+        setSearchParams({}, { replace: true });
+      } else {
+        setSearchParams({ tab: tabId }, { replace: true });
+      }
     } else {
-      navigate(`/trainer?tab=${tabId}`);
+      navigate(isNewRoot ? "/trainer" : `/trainer?tab=${tabId}`, { replace: true });
     }
     setTrainerDrawerOpen(false);
   };
@@ -659,6 +715,30 @@ export const Navbar = () => {
                     <Users size={19} style={{ color: location.pathname === "/trainer" && activeTab === "students" ? "#143e23" : "#64748b" }} />
                     <span>Trainer Control Desk</span>
                   </button>
+
+                  <button
+                    onClick={() => handleTrainerNav("attendance")}
+                    onTouchEnd={() => handleTrainerNav("attendance")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      width: "100%",
+                      padding: "12px 14px",
+                      border: "none",
+                      borderRadius: "12px",
+                      background: location.pathname === "/trainer" && activeTab === "attendance" ? "#e2f1e7" : "transparent",
+                      color: location.pathname === "/trainer" && activeTab === "attendance" ? "#143e23" : "#475569",
+                      fontWeight: location.pathname === "/trainer" && activeTab === "attendance" ? 700 : 500,
+                      fontSize: "0.93rem",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.2s ease"
+                    }}
+                  >
+                    <Calendar size={19} style={{ color: location.pathname === "/trainer" && activeTab === "attendance" ? "#143e23" : "#64748b" }} />
+                    <span>Attendance</span>
+                  </button>
                 </div>
               </div>
 
@@ -691,30 +771,6 @@ export const Navbar = () => {
                   >
                     <Library size={19} style={{ color: location.pathname === "/trainer" && activeTab === "library" ? "#143e23" : "#64748b" }} />
                     <span>Exercises</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleTrainerNav("assign")}
-                    onTouchEnd={() => handleTrainerNav("assign")}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      width: "100%",
-                      padding: "12px 14px",
-                      border: "none",
-                      borderRadius: "12px",
-                      background: location.pathname === "/trainer" && activeTab === "assign" ? "#e2f1e7" : "transparent",
-                      color: location.pathname === "/trainer" && activeTab === "assign" ? "#143e23" : "#475569",
-                      fontWeight: location.pathname === "/trainer" && activeTab === "assign" ? 700 : 500,
-                      fontSize: "0.93rem",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      transition: "all 0.2s ease"
-                    }}
-                  >
-                    <CalendarRange size={19} style={{ color: location.pathname === "/trainer" && activeTab === "assign" ? "#143e23" : "#64748b" }} />
-                    <span>Assign Exercises</span>
                   </button>
                 </div>
               </div>

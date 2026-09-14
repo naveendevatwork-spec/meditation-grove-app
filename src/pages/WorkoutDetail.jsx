@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { dataService } from "../services/dataService";
 import workoutKnowledgeBase from "../db/workoutKnowledgeBase.json";
 import { 
@@ -11,6 +12,7 @@ import {
 
 export const WorkoutDetail = () => {
   const { currentUser } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   // Primary States
@@ -100,6 +102,24 @@ export const WorkoutDetail = () => {
       loadWorkouts();
     }
   }, [currentUser]);
+
+  useEffect(() => {
+    const handleHwBack = (e) => {
+      if (showLogModal) {
+        e.preventDefault();
+        setShowLogModal(false);
+      } else if (sessionFeedbackMode) {
+        e.preventDefault();
+        setSessionFeedbackMode(false);
+      } else if (isSessionActive) {
+        e.preventDefault();
+        setIsSessionActive(false);
+      }
+    };
+
+    window.addEventListener("hardware-back", handleHwBack);
+    return () => window.removeEventListener("hardware-back", handleHwBack);
+  }, [showLogModal, sessionFeedbackMode, isSessionActive]);
 
   // Timer Tick Effect
   useEffect(() => {
@@ -203,7 +223,7 @@ export const WorkoutDetail = () => {
 
       await dataService.logWorkoutCompletion(selectedWorkout.id, logsArray);
       
-      alert("🧘 Workout session completed! Streaks and progress logs updated.");
+      showToast("Workout completed", 5);
       setIsSessionActive(false);
       setSessionFeedbackMode(false);
       navigate("/dashboard");
@@ -252,7 +272,7 @@ export const WorkoutDetail = () => {
       const logsArray = Object.values(logInputs);
       await dataService.logWorkoutCompletion(selectedWorkout.id, logsArray);
       
-      alert("🧘 Workout logged successfully! Streak and activity history updated.");
+      showToast("Workout completed", 5);
       setShowLogModal(false);
       loadWorkouts();
     } catch (error) {

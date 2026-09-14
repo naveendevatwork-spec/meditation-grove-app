@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { dataService } from "../services/dataService";
 import workoutKnowledgeBase from "../db/workoutKnowledgeBase.json";
 import { LeftSidebar } from "../components/LeftSidebar";
@@ -28,6 +29,7 @@ import {
 
 export const StudentDashboard = () => {
   const { currentUser } = useAuth();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "dashboard";
 
@@ -208,14 +210,32 @@ export const StudentDashboard = () => {
     const cachedWorkouts = localStorage.getItem(`mg_workouts_${currentUser.uid}`);
     const cachedHistory = localStorage.getItem(`mg_history_${currentUser.uid}`) || localStorage.getItem("mg_history_student_seed");
 
-    if (cachedProfile) setProfile(JSON.parse(cachedProfile));
-    if (cachedStreak) setStreak(JSON.parse(cachedStreak));
+    if (cachedProfile) {
+      try { setProfile(JSON.parse(cachedProfile)); } catch (e) {}
+    } else {
+      setProfile({
+        fullName: currentUser.fullName || "Student",
+        email: currentUser.email || "",
+        happinessIndex: 80,
+        height: 163,
+        weight: 58,
+        bloodGroup: "B-",
+        bmi: 21.8,
+        bmiCategory: "NORMAL WEIGHT"
+      });
+    }
+
+    if (cachedStreak) {
+      try { setStreak(JSON.parse(cachedStreak)); } catch (e) {}
+    }
     if (cachedWorkouts) {
-      setWorkouts(JSON.parse(cachedWorkouts));
+      try { setWorkouts(JSON.parse(cachedWorkouts)); } catch (e) { setWorkouts([]); }
     } else {
       setWorkouts([]);
     }
-    if (cachedHistory) setHistory(JSON.parse(cachedHistory));
+    if (cachedHistory) {
+      try { setHistory(JSON.parse(cachedHistory)); } catch (e) {}
+    }
 
     // Show initial UI instantly
     setLoading(false);
@@ -232,8 +252,46 @@ export const StudentDashboard = () => {
     containers.forEach(el => { if (el) el.scrollTop = 0; });
   }, [activeTab, selectedDetailWorkout]);
 
+  // Handle System Hardware Back button for active modals inside Student Dashboard
+  useEffect(() => {
+    const handleHwBack = (e) => {
+      if (selectedDetailWorkout) {
+        e.preventDefault();
+        setSelectedDetailWorkout(null);
+      } else if (showMeditationTimer) {
+        e.preventDefault();
+        setShowMeditationTimer(false);
+        if (meditationTicker) {
+          clearInterval(meditationTicker);
+          setMeditationTicker(null);
+        }
+      } else if (showWeightModal) {
+        e.preventDefault();
+        setShowWeightModal(false);
+      } else if (activeFeedbackWorkout) {
+        e.preventDefault();
+        setActiveFeedbackWorkout(null);
+      }
+    };
+
+    window.addEventListener("hardware-back", handleHwBack);
+    return () => window.removeEventListener("hardware-back", handleHwBack);
+  }, [selectedDetailWorkout, showMeditationTimer, showWeightModal, activeFeedbackWorkout, meditationTicker]);
+
   const handleTabChange = (tabId) => {
-    setSearchParams({ tab: tabId });
+    const currentTab = searchParams.get("tab") || "dashboard";
+    if (tabId === currentTab) return;
+
+    const isCurrentRoot = currentTab === "dashboard";
+    const isNewRoot = tabId === "dashboard";
+
+    if (isCurrentRoot) {
+      setSearchParams(isNewRoot ? {} : { tab: tabId });
+    } else if (isNewRoot) {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab: tabId }, { replace: true });
+    }
   };
 
   const updateHappiness = async (change, eventName) => {
@@ -358,7 +416,7 @@ export const StudentDashboard = () => {
       }
 
       await updateHappiness(pts, details.join(" | "));
-      alert(`🎉 Workout marked as Completed! (+${pts} pts)`);
+      showToast("Workout completed", pts);
       setCompletionModalWorkout(null);
       setSelectedDetailWorkout(null);
       refreshData();
@@ -384,7 +442,7 @@ export const StudentDashboard = () => {
         updatedAt: new Date().toISOString()
       });
       await updateHappiness(-5, `Skipped workout routine: ${workoutToSkip.name}`);
-      alert("Workout marked as skipped (-5 pts).");
+      showToast("Workout skipped", -5);
       refreshData();
     } catch (err) {
       console.error(err);
@@ -433,7 +491,7 @@ export const StudentDashboard = () => {
       });
 
       await updateHappiness(1, `Logged wellness feedback: ${w.name}`);
-      alert("Workout difficulty reported successfully to your trainer! (+1 pt)");
+      showToast("Feedback submitted", 1);
       setActiveFeedbackWorkout(null);
       setFeedbackComments("");
       refreshData();
@@ -500,7 +558,7 @@ export const StudentDashboard = () => {
       medLog += " | Streak bonus (+1 pt)";
     }
     await updateHappiness(medPts, medLog);
-    alert(`Great checkin! You completed ${minutes} min meditation. Score updated (+${medPts} pts).`);
+    showToast("Meditation completed", medPts);
     
     setShowMeditationTimer(false);
     clearInterval(meditationTicker);
@@ -543,8 +601,16 @@ export const StudentDashboard = () => {
   };
 
   const hpMood = getMoodDetails(hpScore);
-  const todaysWorkouts = workouts.filter((w) => !w.dateAssigned || w.dateAssigned === todayStr || w.dateAssigned.startsWith(todayStr));
-  const completedCount = todaysWorkouts.filter(w => w.completed).length;
+  const todaysWorkouts = (workouts || []).filter((w) => {
+    if (!w || !w.dateAssigned) return true;
+    const dateStr = typeof w.dateAssigned === "string" 
+      ? w.dateAssigned 
+      : typeof w.dateAssigned?.toDate === "function"
+        ? w.dateAssigned.toDate().toISOString().split("T")[0]
+        : String(w.dateAssigned);
+    return dateStr === todayStr || dateStr.startsWith(todayStr);
+  });
+  const completedCount = todaysWorkouts.filter(w => w?.completed).length;
 
   const renderDashboardTab = () => {
     // Sparkline/LineChart data matching
