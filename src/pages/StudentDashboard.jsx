@@ -657,7 +657,7 @@ export const StudentDashboard = () => {
       <div style={{ display: "flex", flexDirection: "column", width: "100%" }}>
         
         {/* Greeting Title */}
-        <div className="dashboard-greeting-header" style={{ marginTop: "0px", marginBottom: "20px" }}>
+        <div className="dashboard-greeting-header" style={{ marginTop: "0px", marginBottom: "20px", paddingLeft: "12px" }}>
           <h1 style={{ fontSize: "24px", fontWeight: "700", color: "#143e23", marginBottom: "2px", fontFamily: "'Inter', sans-serif" }}>
             Namaste, {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() + currentUser.fullName.slice(1).split(" ")[0] : "Naveen"}! 👋
           </h1>

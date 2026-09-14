@@ -899,6 +899,7 @@ h1, h2, h3, .logo-text, .brand-font {
 
   .dashboard-greeting-header {
     margin-bottom: 16px !important;
+    padding-left: 12px !important;
   }
 
   .dashboard-greeting-header h1 {

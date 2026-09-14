@@ -221,9 +221,25 @@ export const TrainerPortal = () => {
 
   const handleStartAssignedEdit = (workout) => {
     setEditingAssignedModal(workout);
+    
+    const matchedEx = exercises.find(ex => ex.name === (workout.name || workout.workoutName) || ex.id === workout.exerciseId);
+    const firstItem = workout.items?.[0] || {};
+    
+    const reps = workout.repetitions || firstItem.repetitions || workout.repsPerformed || matchedEx?.defaultReps || matchedEx?.defaultTarget?.reps || 10;
+    const sets = workout.sets || firstItem.sets || workout.setsCompleted || matchedEx?.defaultSets || matchedEx?.defaultTarget?.sets || 2;
+    const duration = workout.duration || firstItem.duration || workout.actualDuration || matchedEx?.defaultDuration || matchedEx?.defaultTarget?.duration || 4;
+    const difficulty = workout.difficulty || matchedEx?.difficulty || 3;
+    const category = workout.category || matchedEx?.category || "Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)";
+
     setEditAssignedData({
-      selectedExerciseName: workout.name || workout.workoutName || "",
-      completed: !!workout.completed,
+      workoutId: workout.exerciseId || matchedEx?.id || "",
+      category: category,
+      selectedExerciseName: workout.name || workout.workoutName || matchedEx?.name || "",
+      repetitions: reps,
+      sets: sets,
+      duration: duration,
+      difficulty: difficulty,
+      completed: !!(workout.completed || workout.status === "completed"),
       notes: workout.notes || workout.metadata?.notes || "",
       startDate: workout.startDate || workout.metadata?.startDate || workout.dateAssigned || new Date().toISOString().split("T")[0],
       dueDate: workout.dueDate || workout.metadata?.dueDate || workout.dateAssigned || new Date().toISOString().split("T")[0]
@@ -235,32 +251,38 @@ export const TrainerPortal = () => {
     if (!editingAssignedModal) return;
     setSavingEdit(true);
     try {
-      const matchedEx = exercises.find(ex => ex.name === editAssignedData.selectedExerciseName);
+      const matchedEx = exercises.find(ex => ex.name === editAssignedData.selectedExerciseName || ex.id === editAssignedData.workoutId);
 
       const updatePayload = {
+        name: editAssignedData.selectedExerciseName,
+        workoutName: editAssignedData.selectedExerciseName,
+        category: editAssignedData.category,
+        description: matchedEx?.description || editingAssignedModal.description || "",
+        exerciseId: matchedEx?.id || editingAssignedModal.exerciseId || "",
         completed: editAssignedData.completed,
         status: editAssignedData.completed ? "completed" : "assigned",
         notes: editAssignedData.notes,
         startDate: editAssignedData.startDate,
-        dueDate: editAssignedData.dueDate
+        dueDate: editAssignedData.dueDate,
+        difficulty: parseInt(editAssignedData.difficulty) || 3,
+        repetitions: parseInt(editAssignedData.repetitions) || 10,
+        sets: parseInt(editAssignedData.sets) || 2,
+        duration: parseInt(editAssignedData.duration) || 4,
+        items: [{
+          exerciseId: matchedEx?.id || editingAssignedModal.exerciseId || "",
+          name: editAssignedData.selectedExerciseName,
+          repetitions: parseInt(editAssignedData.repetitions) || 10,
+          sets: parseInt(editAssignedData.sets) || 2,
+          duration: parseInt(editAssignedData.duration) || 4
+        }],
+        metadata: {
+          ...(editingAssignedModal.metadata || {}),
+          startDate: editAssignedData.startDate,
+          dueDate: editAssignedData.dueDate,
+          notes: editAssignedData.notes,
+          category: editAssignedData.category
+        }
       };
-
-      if (matchedEx) {
-        updatePayload.name = matchedEx.name;
-        updatePayload.workoutName = matchedEx.name;
-        updatePayload.category = matchedEx.category || "Yoga";
-        updatePayload.description = matchedEx.description || "";
-        updatePayload.items = matchedEx.items || [{
-          exerciseId: matchedEx.id,
-          name: matchedEx.name,
-          repetitions: matchedEx.defaultReps || 10,
-          sets: matchedEx.defaultSets || 2,
-          duration: matchedEx.defaultDuration || 5
-        }];
-      } else if (editAssignedData.selectedExerciseName) {
-        updatePayload.name = editAssignedData.selectedExerciseName;
-        updatePayload.workoutName = editAssignedData.selectedExerciseName;
-      }
 
       await dataService.updateWorkout(editingAssignedModal.id, updatePayload);
       setEditingAssignedModal(null);
@@ -868,7 +890,7 @@ export const TrainerPortal = () => {
 
           <div>
             <h1 style={{ 
-              fontSize: "clamp(1.15rem, 4.5vw, 2.1rem)", 
+              fontSize: "clamp(1.55rem, 5.2vw, 2.35rem)", 
               margin: 0, 
               fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", 
               fontWeight: "700", 
@@ -894,25 +916,16 @@ export const TrainerPortal = () => {
           {/* MAIN SCREEN: Registered Students Directory List */}
           {!isDetailScreen && (
             <div className="glass-card" style={{ padding: "24px" }}>
-              {/* Header with Reload Button */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
+              {/* Registered Students Heading */}
+              <div style={{ marginBottom: "12px" }}>
                 <h3 style={{ fontSize: "1.35rem", fontWeight: 800, color: "#143e23", margin: 0, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", letterSpacing: "-0.3px" }}>
                   Registered Students ({filteredStudents.length})
                 </h3>
-                <button
-                  onClick={handleManualRefresh}
-                  disabled={isRefreshing}
-                  className="btn-secondary"
-                  title="Reload student list"
-                  style={{ padding: "6px 14px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "6px", borderRadius: "8px", fontWeight: 600 }}
-                >
-                  <RotateCw size={14} className={isRefreshing ? "spin-animation" : ""} /> Reload
-                </button>
               </div>
 
-              {/* Search Bar & Chapter Filter */}
-              <div style={{ display: "flex", gap: "12px", marginBottom: "20px", flexWrap: "wrap", alignItems: "center" }}>
-                <div style={{ position: "relative", flex: 1, minWidth: "200px" }}>
+              {/* Full-width Search Input */}
+              <div style={{ marginBottom: "12px" }}>
+                <div style={{ position: "relative", width: "100%" }}>
                   <Search size={16} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--muted-text)" }} />
                   <input
                     type="text"
@@ -920,10 +933,13 @@ export const TrainerPortal = () => {
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
                     className="form-input"
-                    style={{ paddingLeft: "36px", fontSize: "0.9rem" }}
+                    style={{ paddingLeft: "36px", fontSize: "0.9rem", width: "100%" }}
                   />
                 </div>
+              </div>
 
+              {/* Filter & Reload Row: All Chapters (Left) and Reload (Right) */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", gap: "12px" }}>
                 <select
                   value={chapterFilter}
                   onChange={(e) => setChapterFilter(e.target.value)}
@@ -934,6 +950,16 @@ export const TrainerPortal = () => {
                   <option value="Nedumangad">Nedumangad</option>
                   <option value="Mundela">Mundela</option>
                 </select>
+
+                <button
+                  onClick={handleManualRefresh}
+                  disabled={isRefreshing}
+                  className="btn-secondary"
+                  title="Reload student list"
+                  style={{ padding: "6px 14px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "6px", borderRadius: "8px", fontWeight: 600 }}
+                >
+                  <RotateCw size={14} className={isRefreshing ? "spin-animation" : ""} /> Reload
+                </button>
               </div>
 
               {/* Student Cards Grid */}
@@ -2398,13 +2424,13 @@ export const TrainerPortal = () => {
         </div>
       )}
 
-      {/* Editing Assigned Workout Modal (Requirement 9) */}
+      {/* Editing Assigned Workout Modal (Requirement 9 & Task 4) */}
       {editingAssignedModal && (
         <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: "16px" }}>
-          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "480px", width: "100%", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", paddingBottom: "12px", borderBottom: "1px solid #e2e8f0" }}>
               <h3 style={{ margin: 0, fontSize: "1.15rem", color: "#143e23", fontWeight: 700 }}>
-                Edit Assigned Workout ({editingAssignedModal.name})
+                Edit Assigned Workout ({editAssignedData.selectedExerciseName || editingAssignedModal.name})
               </h3>
               <button onClick={() => setEditingAssignedModal(null)} style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}>
                 <X size={20} />
@@ -2412,26 +2438,126 @@ export const TrainerPortal = () => {
             </div>
 
             <form onSubmit={handleSaveAssignedEdit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              
+              {/* Category Dropdown */}
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Assigned Workout / Exercise</label>
+                <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Workout Category</label>
+                <select
+                  value={editAssignedData.category}
+                  onChange={(e) => {
+                    const newCat = e.target.value;
+                    const matchedEx = exercises.find(ex => matchCategory(ex.category, newCat));
+                    setEditAssignedData(prev => ({
+                      ...prev,
+                      category: newCat,
+                      selectedExerciseName: matchedEx ? matchedEx.name : prev.selectedExerciseName,
+                      workoutId: matchedEx ? matchedEx.id : prev.workoutId,
+                      repetitions: matchedEx ? (matchedEx.defaultReps || matchedEx.defaultTarget?.reps || 10) : prev.repetitions,
+                      sets: matchedEx ? (matchedEx.defaultSets || matchedEx.defaultTarget?.sets || 2) : prev.sets,
+                      duration: matchedEx ? (matchedEx.defaultDuration || matchedEx.defaultTarget?.duration || 4) : prev.duration,
+                      difficulty: matchedEx ? (matchedEx.difficulty || 3) : prev.difficulty
+                    }));
+                  }}
+                  className="form-input"
+                >
+                  <option value="Sookshma Vyayama (Subtle Warm-ups & Micro-Exercises)">Sookshma Vyayama</option>
+                  <option value="Asanas (Yogic Postures & Physical Practice)">Asanas</option>
+                  <option value="Pranayama (Breathing Techniques & Energy Regulation)">Pranayama</option>
+                  <option value="Meditation (Dhyana & Mindfulness)">Meditation</option>
+                  <option value="Therapy in Yoga (Yoga Chikitsa & Adaptive Restoration)">Therapy in Yoga</option>
+                  <option value="Sports in Yoga (Competitive Yogasana & Athletics)">Sports in Yoga</option>
+                </select>
+              </div>
+
+              {/* Workout / Pose Dropdown */}
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label" style={{ fontSize: "0.82rem", fontWeight: 700 }}>Select Workout / Pose</label>
                 <select
                   value={editAssignedData.selectedExerciseName}
-                  onChange={(e) => setEditAssignedData(prev => ({ ...prev, selectedExerciseName: e.target.value }))}
+                  onChange={(e) => {
+                    const selName = e.target.value;
+                    const matchedEx = exercises.find(ex => ex.name === selName);
+                    if (matchedEx) {
+                      setEditAssignedData(prev => ({
+                        ...prev,
+                        selectedExerciseName: matchedEx.name,
+                        workoutId: matchedEx.id,
+                        category: matchedEx.category || prev.category,
+                        repetitions: matchedEx.defaultReps || matchedEx.defaultTarget?.reps || prev.repetitions,
+                        sets: matchedEx.defaultSets || matchedEx.defaultTarget?.sets || prev.sets,
+                        duration: matchedEx.defaultDuration || matchedEx.defaultTarget?.duration || prev.duration,
+                        difficulty: matchedEx.difficulty || prev.difficulty
+                      }));
+                    } else {
+                      setEditAssignedData(prev => ({ ...prev, selectedExerciseName: selName }));
+                    }
+                  }}
                   className="form-input"
                 >
                   <option value={editAssignedData.selectedExerciseName}>
                     {editAssignedData.selectedExerciseName || "Select Exercise"}
                   </option>
                   {exercises
+                    .filter(ex => matchCategory(ex.category, editAssignedData.category))
                     .filter(ex => ex.name !== editAssignedData.selectedExerciseName)
                     .map(ex => (
                       <option key={ex.id || ex.name} value={ex.name}>
-                        {ex.name} ({ex.category || 'Yoga'})
+                        {ex.name}
                       </option>
                     ))}
                 </select>
               </div>
 
+              {/* Configurable Parameters Grid: Reps, Sets, Duration, Difficulty */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "10px" }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.78rem", fontWeight: 600 }}>Reps</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={editAssignedData.repetitions}
+                    onChange={(e) => setEditAssignedData(prev => ({ ...prev, repetitions: parseInt(e.target.value) || 1 }))}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.78rem", fontWeight: 600 }}>Sets</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={editAssignedData.sets}
+                    onChange={(e) => setEditAssignedData(prev => ({ ...prev, sets: parseInt(e.target.value) || 1 }))}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.78rem", fontWeight: 600 }}>Duration (m)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={editAssignedData.duration}
+                    onChange={(e) => setEditAssignedData(prev => ({ ...prev, duration: parseInt(e.target.value) || 1 }))}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label" style={{ fontSize: "0.78rem", fontWeight: 600 }}>Difficulty</label>
+                  <select
+                    value={editAssignedData.difficulty}
+                    onChange={(e) => setEditAssignedData(prev => ({ ...prev, difficulty: parseInt(e.target.value) || 3 }))}
+                    className="form-input"
+                    style={{ padding: "6px" }}
+                  >
+                    <option value={1}>1/5</option>
+                    <option value={2}>2/5</option>
+                    <option value={3}>3/5</option>
+                    <option value={4}>4/5</option>
+                    <option value={5}>5/5</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Workout Status */}
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" style={{ fontSize: "0.82rem" }}>Workout Status</label>
                 <select
@@ -2444,6 +2570,7 @@ export const TrainerPortal = () => {
                 </select>
               </div>
 
+              {/* Start Date & Due Date */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label" style={{ fontSize: "0.82rem" }}>Start Date</label>
@@ -2465,6 +2592,7 @@ export const TrainerPortal = () => {
                 </div>
               </div>
 
+              {/* Trainer Notes / Guidelines */}
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" style={{ fontSize: "0.82rem" }}>Trainer Notes / Guidelines</label>
                 <textarea
@@ -2475,6 +2603,7 @@ export const TrainerPortal = () => {
                 ></textarea>
               </div>
 
+              {/* Submit Buttons */}
               <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
                 <button type="button" onClick={() => setEditingAssignedModal(null)} className="btn-secondary" style={{ flex: 1 }}>
                   Cancel
