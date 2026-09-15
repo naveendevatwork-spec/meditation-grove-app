@@ -5,9 +5,11 @@ import { useToast } from "../context/ToastContext";
 import { dataService } from "../services/dataService";
 import { LineChart, BarChart } from "../components/SVGCharts";
 import { CalendarTab } from "../components/CalendarTab";
+import jsPDF from "jspdf";
 import { 
   Users, Library, CalendarRange, Search, HeartPulse, UserCircle2, 
-  Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw, CheckCircle2
+  Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw, CheckCircle2,
+  Download, CreditCard, Wallet, Clock, ChevronLeft, IndianRupee, MoreVertical, Banknote, Calendar
 } from "lucide-react";
 
 export const TrainerPortal = () => {
@@ -72,16 +74,316 @@ export const TrainerPortal = () => {
     }
   };
 
+  // Fees Tracking State
+  const todayDateObj = new Date();
+  const [feeYear, setFeeYear] = useState(todayDateObj.getFullYear());
+  const [feeMonth, setFeeMonth] = useState(todayDateObj.getMonth() + 1); // 1-12
+  const [feeRecords, setFeeRecords] = useState({});
+  const [loadingFees, setLoadingFees] = useState(false);
+  const [editingFeeStudent, setEditingFeeStudent] = useState(null);
+  const [feeFormData, setFeeFormData] = useState({
+    status: "Paid",
+    amount: 1000,
+    paymentMethod: "UPI",
+    paymentDate: new Date().toISOString().split("T")[0],
+    note: ""
+  });
+  const [savingFee, setSavingFee] = useState(false);
+  const [feeSearchQuery, setFeeSearchQuery] = useState("");
+  const [feeStatusFilter, setFeeStatusFilter] = useState("all");
+  const [feeMenuStudentId, setFeeMenuStudentId] = useState(null);
+
+  useEffect(() => {
+    const handleClickOutside = () => setFeeMenuStudentId(null);
+    window.addEventListener("click", handleClickOutside);
+    return () => window.removeEventListener("click", handleClickOutside);
+  }, []);
+
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+
   // URL Sync
   const urlTab = searchParams.get("tab");
   useEffect(() => {
-    if (urlTab && ["students", "attendance", "library", "assign"].includes(urlTab)) {
+    if (urlTab && ["students", "attendance", "fees", "library", "assign"].includes(urlTab)) {
       setActiveTab(urlTab);
-      if (urlTab === "students" || urlTab === "attendance") {
+      if (urlTab === "students" || urlTab === "attendance" || urlTab === "fees") {
         setMobileShowDetail(false);
       }
     }
   }, [urlTab]);
+
+  // Load fee records when feeYear, feeMonth, or activeTab changes
+  useEffect(() => {
+    if (activeTab === "fees") {
+      let isMounted = true;
+      setLoadingFees(true);
+      dataService.getFeeRecords(feeYear, feeMonth)
+        .then(records => {
+          if (isMounted) {
+            setFeeRecords(records || {});
+            setLoadingFees(false);
+          }
+        })
+        .catch(err => {
+          console.warn("Failed to load fee records:", err);
+          if (isMounted) setLoadingFees(false);
+        });
+      return () => { isMounted = false; };
+    }
+  }, [activeTab, feeYear, feeMonth]);
+
+  const handlePrevFeeMonth = () => {
+    if (feeMonth === 1) {
+      setFeeMonth(12);
+      setFeeYear(prev => prev - 1);
+    } else {
+      setFeeMonth(prev => prev - 1);
+    }
+  };
+
+  const handleNextFeeMonth = () => {
+    if (feeMonth === 12) {
+      setFeeMonth(1);
+      setFeeYear(prev => prev + 1);
+    } else {
+      setFeeMonth(prev => prev + 1);
+    }
+  };
+
+  const handleOpenEditFee = (student) => {
+    setEditingFeeStudent(student);
+    const existing = feeRecords[student.uid || student.id];
+    if (existing) {
+      setFeeFormData({
+        status: existing.status || "Paid",
+        amount: existing.amount !== undefined ? existing.amount : 1000,
+        paymentMethod: existing.paymentMethod || "UPI",
+        paymentDate: existing.paymentDate || new Date().toISOString().split("T")[0],
+        note: existing.note || ""
+      });
+    } else {
+      setFeeFormData({
+        status: "Paid",
+        amount: 1000,
+        paymentMethod: "UPI",
+        paymentDate: new Date().toISOString().split("T")[0],
+        note: ""
+      });
+    }
+  };
+
+  const handleSaveFeeRecord = async (e) => {
+    e.preventDefault();
+    if (!editingFeeStudent) return;
+    setSavingFee(true);
+
+    try {
+      const sId = editingFeeStudent.uid || editingFeeStudent.id;
+      const record = {
+        studentId: sId,
+        studentName: editingFeeStudent.fullName || editingFeeStudent.name || "Student",
+        chapter: editingFeeStudent.chapter || "Default",
+        year: feeYear,
+        month: feeMonth,
+        status: feeFormData.status,
+        amount: feeFormData.status === "Paid" ? (parseFloat(feeFormData.amount) || 0) : 0,
+        paymentMethod: feeFormData.status === "Paid" ? feeFormData.paymentMethod : "Other",
+        paymentDate: feeFormData.status === "Paid" ? feeFormData.paymentDate : "-",
+        note: feeFormData.note
+      };
+
+      await dataService.saveFeeRecord(record);
+
+      setFeeRecords(prev => ({
+        ...prev,
+        [sId]: record
+      }));
+
+      setEditingFeeStudent(null);
+      showToast(`Payment record saved for ${record.studentName}`);
+    } catch (err) {
+      alert("Failed to save fee record: " + err.message);
+    } finally {
+      setSavingFee(false);
+    }
+  };
+
+  const formatFeeDate = (dateStr) => {
+    if (!dateStr || dateStr === "-" || dateStr === "No payment") return "No payment";
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      const day = String(d.getDate()).padStart(2, "0");
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    } catch (e) {
+      return dateStr;
+    }
+  };
+
+  const handleQuickSetFeeStatus = async (student, newStatus) => {
+    setFeeMenuStudentId(null);
+    const sId = student.uid || student.id;
+    const existing = feeRecords[sId];
+    const record = {
+      studentId: sId,
+      studentName: student.fullName || student.name || "Student",
+      chapter: student.chapter || student.profile?.chapter || "Nedumangad",
+      year: feeYear,
+      month: feeMonth,
+      status: newStatus,
+      amount: newStatus === "Paid" ? (existing?.amount !== undefined ? existing.amount : 1000) : 0,
+      paymentMethod: newStatus === "Paid" ? (existing?.paymentMethod || "UPI") : "Other",
+      paymentDate: newStatus === "Paid" ? (existing?.paymentDate || new Date().toISOString().split("T")[0]) : "-",
+      note: existing?.note || ""
+    };
+    try {
+      await dataService.saveFeeRecord(record);
+      setFeeRecords(prev => ({
+        ...prev,
+        [sId]: record
+      }));
+      showToast(`Marked ${record.studentName} as ${newStatus}`);
+    } catch (err) {
+      alert("Failed to update status: " + err.message);
+    }
+  };
+
+  const handleDownloadFeePDF = () => {
+    try {
+      const doc = new jsPDF();
+      const monthName = monthNames[feeMonth - 1];
+      const title = `MONTHLY FEES REPORT - ${monthName.toUpperCase()} ${feeYear}`;
+      const trainerName = currentUser?.fullName || "Trainer";
+
+      let totalPaid = 0;
+      let totalPending = 0;
+      let totalAmount = 0;
+
+      students.forEach(s => {
+        const r = feeRecords[s.uid || s.id];
+        if (r && r.status === "Paid") {
+          totalPaid++;
+          totalAmount += (r.amount || 0);
+        } else {
+          totalPending++;
+        }
+      });
+
+      // Header Branding
+      doc.setFillColor(15, 61, 37);
+      doc.rect(0, 0, 210, 32, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(18);
+      doc.setFont("helvetica", "bold");
+      doc.text("SMILE", 14, 16);
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "normal");
+      doc.text("By The Meditation Grove", 14, 24);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(13);
+      doc.setFont("helvetica", "bold");
+      doc.text(title, 14, 44);
+
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Generated By: ${trainerName}`, 14, 51);
+      doc.text(`Date Generated: ${new Date().toLocaleDateString()}`, 14, 56);
+
+      // Summary Box
+      doc.setFillColor(248, 250, 252);
+      doc.roundedRect(14, 62, 182, 22, 3, 3, "F");
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(14, 62, 182, 22, 3, 3, "D");
+
+      doc.setFontSize(9.5);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Total Students: ${students.length}`, 20, 75);
+      doc.text(`Paid Students: ${totalPaid}`, 68, 75);
+      doc.text(`Pending Students: ${totalPending}`, 108, 75);
+      doc.text(`Total Received: Rs. ${totalAmount.toLocaleString()}`, 150, 75);
+
+      // Table Header
+      let startY = 100;
+      doc.setFillColor(15, 61, 37);
+      doc.rect(14, 92, 182, 8, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(8.5);
+      doc.setFont("helvetica", "bold");
+      doc.text("#", 17, 97.5);
+      doc.text("Student Name", 25, 97.5);
+      doc.text("Location", 78, 97.5);
+      doc.text("Amount", 114, 97.5);
+      doc.text("Method", 138, 97.5);
+      doc.text("Date", 160, 97.5);
+      doc.text("Status", 182, 97.5);
+
+      doc.setTextColor(30, 41, 59);
+      doc.setFont("helvetica", "normal");
+
+      students.forEach((s, idx) => {
+        if (startY > 270) {
+          doc.addPage();
+          startY = 20;
+        }
+
+        const r = feeRecords[s.uid || s.id];
+        const isPaid = r && r.status === "Paid";
+        const amtStr = isPaid ? `Rs. ${(r.amount || 0).toLocaleString()}` : "Rs. 0";
+        const methodStr = isPaid ? (r.paymentMethod || "Cash") : "-";
+        const dateStr = isPaid ? formatFeeDate(r.paymentDate) : "No payment";
+        const locStr = s.chapter || s.profile?.chapter || s.location || "Nedumangad";
+
+        if (idx % 2 === 0) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(14, startY - 4, 182, 7, "F");
+        }
+
+        doc.text(`${idx + 1}`, 17, startY);
+        doc.text(`${s.fullName || s.name || 'Student'}`, 25, startY);
+        doc.text(`${locStr}`, 78, startY);
+        doc.text(amtStr, 114, startY);
+        doc.text(methodStr, 138, startY);
+        doc.text(dateStr, 160, startY);
+
+        doc.setFont("helvetica", "bold");
+        if (isPaid) {
+          doc.setTextColor(22, 163, 74);
+          doc.text("PAID", 182, startY);
+        } else {
+          doc.setTextColor(234, 88, 12);
+          doc.text("PENDING", 182, startY);
+        }
+
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(30, 41, 59);
+
+        startY += 8;
+      });
+
+      const fileName = `Monthly_Fees_Report_${monthName}_${feeYear}.pdf`;
+      const dataUri = doc.output("datauristring");
+      const base64Data = dataUri.split(",")[1];
+
+      // Native Android Javascript Interface Bridge Call
+      if (window.AndroidBridge && typeof window.AndroidBridge.downloadPdf === "function") {
+        window.AndroidBridge.downloadPdf(base64Data, fileName);
+      } else {
+        // Web Browser Fallback
+        doc.save(fileName);
+        showToast("PDF downloaded");
+      }
+    } catch (err) {
+      console.error("PDF generation error:", err);
+      showToast("Failed to download PDF");
+    }
+  };
 
   // Search & Refresh States
   const [studentSearch, setStudentSearch] = useState("");
@@ -1500,6 +1802,541 @@ export const TrainerPortal = () => {
         </div>
       )}
 
+      {/* TAB 3: Fees Tracking */}
+      {activeTab === "fees" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "840px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+          
+          {/* CARD 1: Monthly Fees Tracking Header Card */}
+          <div 
+            style={{
+              background: "#ffffff",
+              borderRadius: "20px",
+              padding: "24px 20px",
+              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "16px",
+              border: "1px solid #edf2ee"
+            }}
+          >
+            {/* Title & Description */}
+            <div>
+              <h2 
+                style={{
+                  fontSize: "1.45rem",
+                  color: "#0a3d25",
+                  margin: 0,
+                  fontWeight: 800,
+                  fontFamily: "'Outfit', 'Inter', system-ui, sans-serif",
+                  letterSpacing: "-0.2px"
+                }}
+              >
+                Monthly Fees Tracking
+              </h2>
+              <p style={{ margin: "4px 0 0 0", fontSize: "0.86rem", color: "#5e7365", lineHeight: 1.4 }}>
+                Personal trainer records for student monthly fee collection & status.
+              </p>
+            </div>
+
+            {/* Control Row: Month Selector (Left) + PDF Button (Right) on SAME HORIZONTAL ROW */}
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%" }}>
+              
+              {/* Month Selector Box */}
+              <div 
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flex: 1,
+                  background: "#f8faf9",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "14px",
+                  padding: "4px 8px",
+                  height: "44px",
+                  boxSizing: "border-box"
+                }}
+              >
+                <button
+                  onClick={handlePrevFeeMonth}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: "50%",
+                    width: "28px",
+                    height: "28px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    color: "#0a3d25",
+                    padding: 0,
+                    flexShrink: 0
+                  }}
+                  aria-label="Previous Month"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "center", flex: 1, padding: "0 4px" }}>
+                  <Calendar size={16} style={{ color: "#0a3d25", flexShrink: 0 }} />
+                  <span style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0a3d25", whiteSpace: "nowrap" }}>
+                    {monthNames[feeMonth - 1]} {feeYear}
+                  </span>
+                </div>
+
+                <button
+                  onClick={handleNextFeeMonth}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: "50%",
+                    width: "28px",
+                    height: "28px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    color: "#0a3d25",
+                    padding: 0,
+                    flexShrink: 0
+                  }}
+                  aria-label="Next Month"
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+
+              {/* PDF Button */}
+              <button
+                onClick={handleDownloadFeePDF}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "6px",
+                  padding: "0 16px",
+                  height: "44px",
+                  borderRadius: "14px",
+                  background: "#e2f7eb",
+                  color: "#0a3d25",
+                  border: "none",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                  transition: "all 0.2s ease"
+                }}
+              >
+                <Download size={16} style={{ color: "#0a3d25" }} />
+                <span>PDF</span>
+              </button>
+            </div>
+
+            {/* Summary Statistics Row (4 Equal Width Cards) */}
+            {(() => {
+              let totalPaid = 0;
+              let totalPending = 0;
+              let totalAmount = 0;
+
+              students.forEach(s => {
+                const r = feeRecords[s.uid || s.id];
+                if (r && r.status === "Paid") {
+                  totalPaid++;
+                  totalAmount += (r.amount || 0);
+                } else {
+                  totalPending++;
+                }
+              });
+
+              return (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "8px", width: "100%" }}>
+                  
+                  {/* Card 1: Total */}
+                  <div 
+                    style={{
+                      background: "#eef5ff",
+                      borderRadius: "14px",
+                      padding: "10px 4px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center"
+                    }}
+                  >
+                    <Users size={20} style={{ color: "#2563eb", marginBottom: "4px" }} />
+                    <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "#1e3a8a", lineHeight: 1.1 }}>
+                      {students.length}
+                    </div>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginTop: "2px" }}>
+                      Total
+                    </span>
+                  </div>
+
+                  {/* Card 2: Paid */}
+                  <div 
+                    style={{
+                      background: "#e8f8ee",
+                      borderRadius: "14px",
+                      padding: "10px 4px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center"
+                    }}
+                  >
+                    <CheckCircle2 size={20} style={{ color: "#16a34a", marginBottom: "4px" }} />
+                    <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "#15803d", lineHeight: 1.1 }}>
+                      {totalPaid}
+                    </div>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginTop: "2px" }}>
+                      Paid
+                    </span>
+                  </div>
+
+                  {/* Card 3: Pending */}
+                  <div 
+                    style={{
+                      background: "#fff0e6",
+                      borderRadius: "14px",
+                      padding: "10px 4px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center"
+                    }}
+                  >
+                    <Clock size={20} style={{ color: "#ea580c", marginBottom: "4px" }} />
+                    <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "#c2410c", lineHeight: 1.1 }}>
+                      {totalPending}
+                    </div>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginTop: "2px" }}>
+                      Pending
+                    </span>
+                  </div>
+
+                  {/* Card 4: Received */}
+                  <div 
+                    style={{
+                      background: "#e6f8f2",
+                      borderRadius: "14px",
+                      padding: "10px 4px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center"
+                    }}
+                  >
+                    <IndianRupee size={20} style={{ color: "#0d9488", marginBottom: "4px" }} />
+                    <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#0f5930", lineHeight: 1.1, whiteSpace: "nowrap" }}>
+                      ₹{totalAmount.toLocaleString()}
+                    </div>
+                    <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#64748b", marginTop: "2px" }}>
+                      Received
+                    </span>
+                  </div>
+
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* CARD 2: Student Search / Filters / Records List */}
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "20px",
+              padding: "24px 20px",
+              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "16px",
+              border: "1px solid #edf2ee"
+            }}
+          >
+            {/* Search Bar */}
+            <div style={{ position: "relative", width: "100%" }}>
+              <Search 
+                size={18} 
+                style={{ 
+                  position: "absolute", 
+                  left: "14px", 
+                  top: "50%", 
+                  transform: "translateY(-50%)", 
+                  color: "#94a3b8" 
+                }} 
+              />
+              <input
+                type="text"
+                value={feeSearchQuery}
+                onChange={(e) => setFeeSearchQuery(e.target.value)}
+                placeholder="Search student by name..."
+                style={{
+                  width: "100%",
+                  padding: "12px 14px 12px 42px",
+                  borderRadius: "12px",
+                  border: "1px solid #e2e8f0",
+                  background: "#ffffff",
+                  fontSize: "0.9rem",
+                  color: "#0f172a",
+                  outline: "none",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            {/* Filter Buttons */}
+            <div style={{ display: "flex", gap: "10px" }}>
+              {[
+                { id: "all", label: "All Students" },
+                { id: "Paid", label: "Paid" },
+                { id: "Pending", label: "Pending" }
+              ].map(filter => (
+                <button
+                  key={filter.id}
+                  onClick={() => setFeeStatusFilter(filter.id)}
+                  style={{
+                    padding: "8px 16px",
+                    borderRadius: "10px",
+                    border: feeStatusFilter === filter.id ? "none" : "1px solid #e2e8f0",
+                    background: feeStatusFilter === filter.id ? "#0a3d25" : "#ffffff",
+                    color: feeStatusFilter === filter.id ? "#ffffff" : "#475569",
+                    fontWeight: 700,
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                    transition: "all 0.2s ease"
+                  }}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Student Records List */}
+            <div>
+              {(() => {
+                const filtered = students.filter(s => {
+                  const name = (s.fullName || s.name || "").toLowerCase();
+                  const matchesSearch = name.includes(feeSearchQuery.toLowerCase());
+                  const r = feeRecords[s.uid || s.id];
+                  const status = r?.status === "Paid" ? "Paid" : "Pending";
+                  const matchesFilter = feeStatusFilter === "all" || status === feeStatusFilter;
+                  return matchesSearch && matchesFilter;
+                });
+
+                if (filtered.length === 0) {
+                  return (
+                    <p style={{ fontSize: "0.88rem", color: "#64748b", textAlign: "center", margin: "24px 0" }}>
+                      No student payment records found for {monthNames[feeMonth - 1]} {feeYear}.
+                    </p>
+                  );
+                }
+
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {filtered.map(student => {
+                      const sId = student.uid || student.id;
+                      const record = feeRecords[sId];
+                      const isPaid = record && record.status === "Paid";
+                      const amount = isPaid ? (record.amount !== undefined ? record.amount : 1000) : 0;
+                      const method = isPaid ? (record.paymentMethod || "Cash") : "-";
+                      const dateStr = isPaid ? formatFeeDate(record.paymentDate) : "No payment";
+                      const location = student.chapter || student.profile?.chapter || student.location || "Nedumangad";
+                      const isMenuOpen = feeMenuStudentId === sId;
+
+                      return (
+                        <div
+                          key={sId}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            padding: "14px 16px",
+                            borderRadius: "14px",
+                            background: "#ffffff",
+                            border: "1px solid #edf2ee",
+                            boxShadow: "0 1px 4px rgba(0,0,0,0.02)",
+                            gap: "10px",
+                            position: "relative"
+                          }}
+                        >
+                          {/* Left Column: Student Name, Location, Date */}
+                          <div style={{ flex: "1 1 auto", minWidth: 0, paddingRight: "8px" }}>
+                            <h4 style={{ margin: 0, fontSize: "0.92rem", fontWeight: 700, color: "#0f291e", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {student.fullName || student.name || "Student"}
+                            </h4>
+                            <span style={{ fontSize: "0.78rem", color: "#64748b", marginTop: "2px", display: "block" }}>
+                              {location}
+                            </span>
+                            <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "6px", display: "flex", alignItems: "center", gap: "4px" }}>
+                              <Calendar size={13} style={{ color: "#94a3b8", flexShrink: 0 }} />
+                              <span>{dateStr}</span>
+                            </div>
+                          </div>
+
+                          {/* Right Column: Amount, Payment Method, Status Badge */}
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px", flexShrink: 0 }}>
+                            <div style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f291e", lineHeight: 1.1 }}>
+                              ₹{amount.toLocaleString()}
+                            </div>
+                            <div style={{ fontSize: "0.75rem", color: "#64748b", display: "flex", alignItems: "center", gap: "3px" }}>
+                              {isPaid ? (
+                                method === "Cash" ? <Banknote size={12} /> : <CreditCard size={12} />
+                              ) : null}
+                              <span>{method}</span>
+                            </div>
+
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
+                                padding: "4px 10px",
+                                borderRadius: "20px",
+                                fontSize: "0.70rem",
+                                fontWeight: 800,
+                                letterSpacing: "0.3px",
+                                background: isPaid ? "#dcfce7" : "#ffedd5",
+                                color: isPaid ? "#15803d" : "#c2410c",
+                                marginTop: "2px"
+                              }}
+                            >
+                              {isPaid ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                              {isPaid ? "PAID" : "PENDING"}
+                            </span>
+                          </div>
+
+                          {/* Far-Right Column: Fixed Action Menu Button (ALWAYS RIGHTMOST + VERTICALLY CENTERED) */}
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", alignSelf: "center", flexShrink: 0, position: "relative", marginLeft: "4px" }}>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setFeeMenuStudentId(isMenuOpen ? null : sId);
+                              }}
+                              style={{
+                                background: "none",
+                                border: "none",
+                                cursor: "pointer",
+                                padding: "6px",
+                                color: "#64748b",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                borderRadius: "50%"
+                              }}
+                              aria-label="Actions menu"
+                            >
+                              <MoreVertical size={18} />
+                            </button>
+
+                            {/* Dropdown Menu Popover */}
+                            {isMenuOpen && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                  position: "absolute",
+                                  right: 0,
+                                  top: "36px",
+                                  background: "#ffffff",
+                                  borderRadius: "12px",
+                                  boxShadow: "0 10px 25px rgba(0,0,0,0.15)",
+                                  border: "1px solid #e2e8f0",
+                                  zIndex: 100,
+                                  minWidth: "165px",
+                                  padding: "6px",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: "2px"
+                                }}
+                              >
+                                <button
+                                  onClick={() => {
+                                    setFeeMenuStudentId(null);
+                                    handleOpenEditFee(student);
+                                  }}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    width: "100%",
+                                    padding: "8px 12px",
+                                    border: "none",
+                                    background: "none",
+                                    borderRadius: "8px",
+                                    fontSize: "0.82rem",
+                                    fontWeight: 600,
+                                    color: "#0f172a",
+                                    cursor: "pointer",
+                                    textAlign: "left"
+                                  }}
+                                >
+                                  <Edit2 size={14} /> Edit Payment
+                                </button>
+
+                                {!isPaid ? (
+                                  <button
+                                    onClick={() => handleQuickSetFeeStatus(student, "Paid")}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "8px",
+                                      width: "100%",
+                                      padding: "8px 12px",
+                                      border: "none",
+                                      background: "none",
+                                      borderRadius: "8px",
+                                      fontSize: "0.82rem",
+                                      fontWeight: 600,
+                                      color: "#16a34a",
+                                      cursor: "pointer",
+                                      textAlign: "left"
+                                    }}
+                                  >
+                                    <CheckCircle2 size={14} /> Mark as Paid
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleQuickSetFeeStatus(student, "Pending")}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: "8px",
+                                      width: "100%",
+                                      padding: "8px 12px",
+                                      border: "none",
+                                      background: "none",
+                                      borderRadius: "8px",
+                                      fontSize: "0.82rem",
+                                      fontWeight: 600,
+                                      color: "#ea580c",
+                                      cursor: "pointer",
+                                      textAlign: "left"
+                                    }}
+                                  >
+                                    <Clock size={14} /> Mark as Pending
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+
+          </div>
+
+        </div>
+      )}
+
       {/* TAB 3: Exercise presets Library manager */}
       {activeTab === "library" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
@@ -2803,6 +3640,115 @@ export const TrainerPortal = () => {
                 </button>
                 <button type="submit" disabled={submittingTrainerCompletion} className="btn-primary" style={{ flex: 1, padding: "10px", background: "#15803d" }}>
                   {submittingTrainerCompletion ? "Submitting..." : "Save & Complete"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT FEE RECORD MODAL */}
+      {editingFeeStudent && (
+        <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1200, padding: "16px" }}>
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "440px", width: "100%", boxShadow: "0 10px 30px rgba(0,0,0,0.25)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px", borderBottom: "1px solid #e2e8f0", paddingBottom: "12px" }}>
+              <div>
+                <h3 style={{ margin: 0, color: "#143e23", fontSize: "1.2rem", fontWeight: 700 }}>
+                  Fee Record: {editingFeeStudent.fullName || editingFeeStudent.name}
+                </h3>
+                <span style={{ fontSize: "0.82rem", color: "#64748b", fontWeight: 600 }}>
+                  Month: {monthNames[feeMonth - 1]} {feeYear}
+                </span>
+              </div>
+              <button
+                onClick={() => setEditingFeeStudent(null)}
+                style={{ background: "none", border: "none", cursor: "pointer", color: "#64748b" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveFeeRecord} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Payment Status</label>
+                <select
+                  value={feeFormData.status}
+                  onChange={(e) => setFeeFormData(prev => ({ ...prev, status: e.target.value }))}
+                  className="form-input"
+                >
+                  <option value="Paid">Paid</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </div>
+
+              {feeFormData.status === "Paid" && (
+                <>
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label className="form-label">Payment Amount (₹)</label>
+                    <input
+                      type="number"
+                      required
+                      min="0"
+                      value={feeFormData.amount}
+                      onChange={(e) => setFeeFormData(prev => ({ ...prev, amount: e.target.value }))}
+                      className="form-input"
+                      placeholder="e.g. 1000"
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label className="form-label">Payment Method</label>
+                    <select
+                      value={feeFormData.paymentMethod}
+                      onChange={(e) => setFeeFormData(prev => ({ ...prev, paymentMethod: e.target.value }))}
+                      className="form-input"
+                    >
+                      <option value="UPI">UPI</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label className="form-label">Payment Date</label>
+                    <input
+                      type="date"
+                      required
+                      value={feeFormData.paymentDate}
+                      onChange={(e) => setFeeFormData(prev => ({ ...prev, paymentDate: e.target.value }))}
+                      className="form-input"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Optional Note / Reference</label>
+                <input
+                  type="text"
+                  value={feeFormData.note}
+                  onChange={(e) => setFeeFormData(prev => ({ ...prev, note: e.target.value }))}
+                  className="form-input"
+                  placeholder="e.g. Received via GPay / Receipt #102"
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingFeeStudent(null)}
+                  className="btn-secondary"
+                  style={{ padding: "8px 16px" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingFee}
+                  className="btn-primary"
+                  style={{ padding: "8px 20px" }}
+                >
+                  {savingFee ? "Saving..." : "Save Record"}
                 </button>
               </div>
             </form>

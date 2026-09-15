@@ -19,7 +19,8 @@ import {
   Users,
   UserCircle2,
   Library,
-  CalendarRange
+  CalendarRange,
+  CreditCard
 } from "lucide-react";
 
 export const Navbar = () => {
@@ -738,6 +739,30 @@ export const Navbar = () => {
                   >
                     <Calendar size={19} style={{ color: location.pathname === "/trainer" && activeTab === "attendance" ? "#143e23" : "#64748b" }} />
                     <span>Attendance</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleTrainerNav("fees")}
+                    onTouchEnd={() => handleTrainerNav("fees")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      width: "100%",
+                      padding: "12px 14px",
+                      border: "none",
+                      borderRadius: "12px",
+                      background: location.pathname === "/trainer" && activeTab === "fees" ? "#e2f1e7" : "transparent",
+                      color: location.pathname === "/trainer" && activeTab === "fees" ? "#143e23" : "#475569",
+                      fontWeight: location.pathname === "/trainer" && activeTab === "fees" ? 700 : 500,
+                      fontSize: "0.93rem",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.2s ease"
+                    }}
+                  >
+                    <CreditCard size={19} style={{ color: location.pathname === "/trainer" && activeTab === "fees" ? "#143e23" : "#64748b" }} />
+                    <span>Fees Tracking</span>
                   </button>
                 </div>
               </div>

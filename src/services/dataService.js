@@ -908,5 +908,61 @@ export const dataService = {
       }
       throw new Error("Workout log not found");
     }
+  },
+
+  // Fees Tracking Management (Per Student + Month/Year)
+  async getFeeRecords(year, month) {
+    const monthStr = String(month).padStart(2, "0");
+    const key = `mg_fee_records_${year}_${monthStr}`;
+
+    if (isFirebaseConfigured) {
+      try {
+        const q = query(
+          collection(db, "feeRecords"),
+          where("year", "==", year),
+          where("month", "==", month)
+        );
+        const snap = await getDocs(q);
+        const records = {};
+        snap.forEach(docSnap => {
+          const data = docSnap.data();
+          if (data && data.studentId) {
+            records[data.studentId] = data;
+          }
+        });
+        localStorage.setItem(key, JSON.stringify(records));
+        return records;
+      } catch (e) {
+        console.warn("Firestore getFeeRecords error:", e);
+      }
+    }
+
+    return JSON.parse(localStorage.getItem(key) || "{}");
+  },
+
+  async saveFeeRecord(record) {
+    const { studentId, year, month } = record;
+    const monthStr = String(month).padStart(2, "0");
+    const docId = `fee_${studentId}_${year}_${monthStr}`;
+    const fullRecord = {
+      ...record,
+      id: docId,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (isFirebaseConfigured) {
+      try {
+        await setDoc(doc(db, "feeRecords", docId), fullRecord, { merge: true });
+      } catch (e) {
+        console.warn("Firestore saveFeeRecord error:", e);
+      }
+    }
+
+    const key = `mg_fee_records_${year}_${monthStr}`;
+    const localMap = JSON.parse(localStorage.getItem(key) || "{}");
+    localMap[studentId] = fullRecord;
+    localStorage.setItem(key, JSON.stringify(localMap));
+
+    return { success: true, record: fullRecord };
   }
 };
