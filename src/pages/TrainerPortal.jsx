@@ -864,7 +864,7 @@ export const TrainerPortal = () => {
 
       {/* Title block - Rendered ONLY on Root Trainer Directory (tab === "students") */}
       {!isDetailScreen && activeTab === "students" && (
-        <div style={{ marginBottom: "20px", display: "flex", alignItems: "flex-start", gap: "16px" }}>
+        <div style={{ marginBottom: "14px", display: "flex", alignItems: "flex-start", gap: "16px" }}>
           <button
             onClick={() => window.dispatchEvent(new CustomEvent("toggle-trainer-drawer"))}
             style={{
@@ -900,9 +900,6 @@ export const TrainerPortal = () => {
             }}>
               Trainer Control Desk
             </h1>
-            <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--primary-color, #1b4d3e)", letterSpacing: "1px", textTransform: "uppercase", display: "block", marginTop: "2px" }}>
-              TRAINER ADMINISTRATION
-            </span>
             <p style={{ color: "var(--muted-text)", margin: "4px 0 0 0", fontSize: "0.88rem" }}>
               Analyze biometric history logs, update presets, and assign sessions
             </p>
@@ -1275,12 +1272,57 @@ export const TrainerPortal = () => {
                 {(() => {
                   const rawList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
                   
-                  // Deduplicate items by ID / workoutId / name + date
+                  const todayStr = new Date().toISOString().split("T")[0];
+
+                  const getCompletionDateStr = (w) => {
+                    const raw = w.completedAt || w.dateCompleted || w.timestamp || w.dateAssigned || w.startDate;
+                    if (!raw) return todayStr;
+                    
+                    if (typeof raw === "string") {
+                      const s = raw.trim();
+                      if (s.toLowerCase() === "done" || s.toLowerCase() === "today") {
+                        return todayStr;
+                      }
+                      if (s.includes("/")) {
+                        const parts = s.split("/");
+                        if (parts.length === 3) {
+                          const d = parts[0].padStart(2, "0");
+                          const m = parts[1].padStart(2, "0");
+                          const y = parts[2];
+                          return `${y}-${m}-${d}`;
+                        }
+                      }
+                      if (s.includes("-")) {
+                        return s.split("T")[0];
+                      }
+                    }
+
+                    const d = new Date(raw?.toDate ? raw.toDate() : raw);
+                    if (!isNaN(d.getTime())) {
+                      return d.toISOString().split("T")[0];
+                    }
+                    
+                    return todayStr;
+                  };
+
+                  // Deduplicate items by underlying workout ID or name + completion date
                   const seenMap = new Map();
                   rawList.forEach(w => {
-                    const key = w.id || w.workoutId || `${w.name || w.workoutName}_${w.dateCompleted || w.timestamp || w.dateAssigned}`;
+                    const workoutIdKey = w.workoutId || (w.id && !String(w.id).startsWith("log_") ? w.id : null);
+                    const dateStr = getCompletionDateStr(w);
+                    const nameKey = (w.name || w.workoutName || "Workout").toLowerCase().trim();
+                    
+                    const key = workoutIdKey ? `${workoutIdKey}_${dateStr}` : `${nameKey}_${dateStr}`;
+                    
                     if (!seenMap.has(key)) {
                       seenMap.set(key, w);
+                    } else {
+                      const existing = seenMap.get(key);
+                      const existingDate = existing.dateCompleted || existing.completedAt;
+                      const newDate = w.dateCompleted || w.completedAt;
+                      if (newDate && newDate !== "Done" && (!existingDate || existingDate === "Done")) {
+                        seenMap.set(key, { ...existing, ...w });
+                      }
                     }
                   });
                   const uniqueCompleted = Array.from(seenMap.values());
@@ -1289,21 +1331,8 @@ export const TrainerPortal = () => {
                     return <p style={{ fontSize: "0.88rem", color: "var(--muted-text)" }}>No completed workouts recorded.</p>;
                   }
 
-                  const todayStr = new Date().toISOString().split("T")[0];
-                  
                   const isCompletedToday = (w) => {
-                    const dStr = w.dateCompleted || w.completedAt || w.dateAssigned || w.timestamp;
-                    if (!dStr) return true; // Default to today if completed without historical date
-                    if (typeof dStr === "string") {
-                      return dStr.startsWith(todayStr) || dStr.toLowerCase() === "today" || dStr.toLowerCase() === "done";
-                    }
-                    if (typeof dStr === "number") {
-                      return new Date(dStr).toISOString().split("T")[0] === todayStr;
-                    }
-                    if (dStr?.toDate) {
-                      return dStr.toDate().toISOString().split("T")[0] === todayStr;
-                    }
-                    return false;
+                    return getCompletionDateStr(w) === todayStr;
                   };
 
                   const todayList = uniqueCompleted.filter(isCompletedToday);

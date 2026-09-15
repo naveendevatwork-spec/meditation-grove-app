@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { dataService } from "../services/dataService";
-import { FileSpreadsheet, Scale, Heart, User, Ruler } from "lucide-react";
+import { FileSpreadsheet, Scale, Heart, User, Ruler, Calendar } from "lucide-react";
 
 import { scrollToTop } from "../App";
 
@@ -16,6 +16,68 @@ export const ProfileSetup = () => {
 
   // Fields
   const [dob, setDob] = useState("");
+  // Date picker modal state
+  const [showDobPicker, setShowDobPicker] = useState(false);
+  const [pickerYear, setPickerYear] = useState(2000);
+  const [pickerMonth, setPickerMonth] = useState(0);
+  const [pickerDay, setPickerDay] = useState(1);
+
+  const openDobPicker = () => {
+    if (dob) {
+      const d = new Date(dob);
+      if (!isNaN(d.getTime())) {
+        setPickerYear(d.getFullYear());
+        setPickerMonth(d.getMonth());
+        setPickerDay(d.getDate());
+      }
+    } else {
+      setPickerYear(2000);
+      setPickerMonth(0);
+      setPickerDay(1);
+    }
+    setShowDobPicker(true);
+  };
+
+  const handlePrevMonth = () => {
+    if (pickerMonth === 0) {
+      setPickerMonth(11);
+      setPickerYear(prev => prev - 1);
+    } else {
+      setPickerMonth(prev => prev - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (pickerMonth === 11) {
+      setPickerMonth(0);
+      setPickerYear(prev => prev + 1);
+    } else {
+      setPickerMonth(prev => prev + 1);
+    }
+  };
+
+  const handleSetDob = () => {
+    const mStr = String(pickerMonth + 1).padStart(2, "0");
+    const dStr = String(pickerDay).padStart(2, "0");
+    const formatted = `${pickerYear}-${mStr}-${dStr}`;
+    setDob(formatted);
+    setShowDobPicker(false);
+  };
+
+  const handleClearDob = () => {
+    setDob("");
+    setAge("");
+    setShowDobPicker(false);
+  };
+
+  const getDaysInMonth = (year, month) => {
+    return new Date(year, month + 1, 0).getDate();
+  };
+
+  const getFirstDayOfWeek = (year, month) => {
+    const day = new Date(year, month, 1).getDay();
+    return day === 0 ? 6 : day - 1;
+  };
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
   const [height, setHeight] = useState("");
@@ -205,7 +267,23 @@ export const ProfileSetup = () => {
 
           <div className="form-group" style={{ margin: 0 }}>
             <label className="form-label">Date of Birth</label>
-            <input type="date" required value={dob} onChange={(e) => setDob(e.target.value)} className="form-input" max={new Date().toISOString().split('T')[0]} />
+            <div style={{ position: "relative" }}>
+              <input
+                type="text"
+                readOnly
+                required
+                value={dob}
+                onClick={openDobPicker}
+                placeholder="Select Date of Birth"
+                className="form-input"
+                style={{ cursor: "pointer", background: "#ffffff", paddingRight: "40px" }}
+              />
+              <Calendar
+                size={18}
+                onClick={openDobPicker}
+                style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--primary-color, #1b4d3e)", cursor: "pointer" }}
+              />
+            </div>
           </div>
 
           <div className="form-group" style={{ margin: 0 }}>
@@ -291,6 +369,111 @@ export const ProfileSetup = () => {
           {isSubmitting ? "Saving Biometrics & Completing Setup..." : "Save Biometrics & Continue"} <FileSpreadsheet size={18} />
         </button>
       </form>
+
+      {/* Date of Birth Picker Modal */}
+      {showDobPicker && (
+        <div style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1200, padding: "16px" }}>
+          <div style={{ background: "#ffffff", borderRadius: "16px", padding: "24px", maxWidth: "360px", width: "100%", boxShadow: "0 10px 30px rgba(0,0,0,0.25)" }}>
+            
+            {/* Header with Month & Year Selectors */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
+              <button type="button" onClick={handlePrevMonth} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.2rem", fontWeight: "bold", padding: "4px 8px", color: "#143e23" }}>
+                ‹
+              </button>
+
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <select
+                  value={pickerMonth}
+                  onChange={(e) => setPickerMonth(Number(e.target.value))}
+                  style={{ fontSize: "0.95rem", fontWeight: 700, border: "1px solid #cbd5e1", borderRadius: "6px", padding: "4px 8px", color: "#143e23", background: "#f8fafc", cursor: "pointer" }}
+                >
+                  {["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].map((m, idx) => (
+                    <option key={m} value={idx}>{m}</option>
+                  ))}
+                </select>
+
+                <select
+                  value={pickerYear}
+                  onChange={(e) => setPickerYear(Number(e.target.value))}
+                  style={{ fontSize: "0.95rem", fontWeight: 700, border: "1px solid #cbd5e1", borderRadius: "6px", padding: "4px 8px", color: "#143e23", background: "#f8fafc", cursor: "pointer" }}
+                >
+                  {Array.from({ length: 97 }, (_, i) => 2026 - i).map(yr => (
+                    <option key={yr} value={yr}>{yr}</option>
+                  ))}
+                </select>
+              </div>
+
+              <button type="button" onClick={handleNextMonth} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.2rem", fontWeight: "bold", padding: "4px 8px", color: "#143e23" }}>
+                ›
+              </button>
+            </div>
+
+            {/* Days of week header */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", textAlign: "center", fontWeight: 600, fontSize: "0.8rem", color: "#64748b", marginBottom: "10px" }}>
+              <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+            </div>
+
+            {/* Calendar Days Grid */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "4px", marginBottom: "20px" }}>
+              {Array.from({ length: getFirstDayOfWeek(pickerYear, pickerMonth) }).map((_, idx) => (
+                <div key={`empty-${idx}`} />
+              ))}
+              {Array.from({ length: getDaysInMonth(pickerYear, pickerMonth) }).map((_, idx) => {
+                const dayNum = idx + 1;
+                const isSelected = pickerDay === dayNum;
+                return (
+                  <button
+                    key={dayNum}
+                    type="button"
+                    onClick={() => setPickerDay(dayNum)}
+                    style={{
+                      aspectRatio: "1",
+                      borderRadius: "50%",
+                      border: "none",
+                      background: isSelected ? "#0d8a6e" : "transparent",
+                      color: isSelected ? "#ffffff" : "#1e293b",
+                      fontWeight: isSelected ? "700" : "500",
+                      fontSize: "0.88rem",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center"
+                    }}
+                  >
+                    {dayNum}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Action Buttons */}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", borderTop: "1px solid #f1f5f9", paddingTop: "14px" }}>
+              <button
+                type="button"
+                onClick={handleClearDob}
+                style={{ background: "none", border: "none", color: "#0d8a6e", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", letterSpacing: "0.5px" }}
+              >
+                CLEAR
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDobPicker(false)}
+                style={{ background: "none", border: "none", color: "#0d8a6e", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", letterSpacing: "0.5px" }}
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={handleSetDob}
+                style={{ background: "none", border: "none", color: "#0d8a6e", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer", letterSpacing: "0.5px" }}
+              >
+                SET
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
 
       {/* Styled JSX to handle media responsiveness */}
       <style>{`
