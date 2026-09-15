@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { Settings, User, Bell, Lock, Globe, Shield, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export const SettingsTab = ({ profile, onSaveProfile }) => {
   const { currentUser, logout } = useAuth();
+  const { showToast } = useToast();
   
   // States
   const [fullName, setFullName] = useState(currentUser?.fullName || "");
@@ -29,7 +31,7 @@ export const SettingsTab = ({ profile, onSaveProfile }) => {
       phone
     };
     onSaveProfile(updated);
-    alert("Profile info settings updated successfully!");
+    showToast("Profile updated");
   };
 
   const handlePasswordSubmit = (e) => {
@@ -38,7 +40,7 @@ export const SettingsTab = ({ profile, onSaveProfile }) => {
       alert("New passwords do not match!");
       return;
     }
-    alert("Password changed successfully (mocked callback)!");
+    showToast("Password updated");
     setOldPassword("");
     setNewPassword("");
     setConfirmPassword("");

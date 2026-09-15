@@ -15,7 +15,7 @@ export const LeftSidebar = ({ activeTab, onTabChange }) => {
     { id: "dashboard", label: "Dashboard", icon: <Home size={20} /> },
     { id: "workouts", label: "Workouts", icon: <Dumbbell size={20} /> },
     { id: "progress", label: "Progress", icon: <TrendingUp size={20} /> },
-    { id: "happiness", label: "Happiness Index", icon: <Heart size={20} /> },
+    { id: "happiness", label: "Happiness Score", icon: <Heart size={20} /> },
     { id: "calendar", label: "Calendar", icon: <Calendar size={20} /> },
     { id: "biometrics", label: "Biometrics", icon: <Activity size={20} /> },
     { id: "achievements", label: "Achievements", icon: <Trophy size={20} /> },

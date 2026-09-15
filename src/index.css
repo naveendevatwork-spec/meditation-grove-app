@@ -20,6 +20,12 @@
   --radius-lg: 24px;
 }
 
+@media (max-width: 480px) {
+  html {
+    font-size: clamp(13.5px, 3.88vw, 16px);
+  }
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -264,13 +270,13 @@ h1, h2, h3, .logo-text, .brand-font {
   --nav-link-padding: 4px 10px;
 }
 
-main {
-  padding-top: 122px;
-}
-
 @media (max-width: 768px) {
-  main {
-    padding-top: 100px;
+  .site-header {
+    padding: 0.6rem 1rem;
+    --logo-img-size: 44px;
+    --logo-title-size: 1.5rem;
+    --logo-sub-size: 0.82rem;
+    --logo-gap: 8px;
   }
 }
 
@@ -532,11 +538,40 @@ main {
   background-color: #f7f9f6;
 }
 
+.standard-root-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f7f9f6;
+  position: relative;
+}
+
+.app-main-content {
+  padding-top: 90px;
+  min-height: 100vh;
+  width: 100%;
+  box-sizing: border-box;
+  flex: 1;
+}
+
+@media (max-width: 768px) {
+  .app-main-content {
+    padding-top: 68px;
+  }
+}
+
 .dashboard-main-container {
   height: calc(100vh - 72px);
   width: 100%;
   display: flex;
   overflow: hidden;
+  padding-top: 0 !important;
+}
+
+@media (max-width: 768px) {
+  .dashboard-main-container {
+    height: calc(100vh - 64px);
+  }
 }
 
 .student-dashboard-wrapper {
@@ -566,12 +601,20 @@ main {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 24px 28px;
+  padding: 16px 24px 24px;
   background-color: #f7f9f6;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   box-sizing: border-box;
+  padding-top: 16px !important;
+}
+
+@media (max-width: 768px) {
+  .dashboard-body-container {
+    padding: 12px 14px 20px !important;
+    gap: 14px;
+  }
 }
 
 /* Sidebar styling overrides */
@@ -856,6 +899,7 @@ main {
 
   .dashboard-greeting-header {
     margin-bottom: 16px !important;
+    padding-left: 12px !important;
   }
 
   .dashboard-greeting-header h1 {

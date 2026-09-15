@@ -15,6 +15,18 @@ export const WorkoutsTab = ({ onSelectWorkout }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedEx, setSelectedEx] = useState(null);
 
+  React.useEffect(() => {
+    const handleHwBack = (e) => {
+      if (selectedEx) {
+        e.preventDefault();
+        setSelectedEx(null);
+      }
+    };
+
+    window.addEventListener("hardware-back", handleHwBack);
+    return () => window.removeEventListener("hardware-back", handleHwBack);
+  }, [selectedEx]);
+
   // Category clean groupings
   const categories = ["All", "Yoga", "Meditation", "Breathing", "Stretching", "Mobility", "Relaxation"];
 

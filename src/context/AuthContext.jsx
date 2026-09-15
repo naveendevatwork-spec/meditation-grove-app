@@ -33,6 +33,9 @@ export const AuthProvider = ({ children }) => {
           if (user) {
             setCurrentUser(user);
             localStorage.setItem("mg_session", JSON.stringify(user));
+          } else {
+            setCurrentUser(null);
+            localStorage.removeItem("mg_session");
           }
         });
       } catch (e) {

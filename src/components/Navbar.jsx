@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { App as CapApp } from "@capacitor/app";
 import { useAuth } from "../context/AuthContext";
 import { SvgLogo } from "./SvgLogo";
 import { 
@@ -18,7 +19,8 @@ import {
   Users,
   UserCircle2,
   Library,
-  CalendarRange
+  CalendarRange,
+  CreditCard
 } from "lucide-react";
 
 export const Navbar = () => {
@@ -31,11 +33,105 @@ export const Navbar = () => {
   const [trainerDrawerOpen, setTrainerDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
+  // Toggle drawer event listener
   useEffect(() => {
-    const handleToggle = () => setTrainerDrawerOpen(prev => !prev);
-    window.addEventListener("toggle-trainer-drawer", handleToggle);
-    return () => window.removeEventListener("toggle-trainer-drawer", handleToggle);
+    const handleToggleTrainer = () => setTrainerDrawerOpen(prev => !prev);
+    const handleToggleStudent = () => setStudentDrawerOpen(prev => !prev);
+    const handleCloseAll = () => {
+      setTrainerDrawerOpen(false);
+      setStudentDrawerOpen(false);
+      setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("toggle-trainer-drawer", handleToggleTrainer);
+    window.addEventListener("toggle-student-drawer", handleToggleStudent);
+    window.addEventListener("close-all-drawers", handleCloseAll);
+
+    return () => {
+      window.removeEventListener("toggle-trainer-drawer", handleToggleTrainer);
+      window.removeEventListener("toggle-student-drawer", handleToggleStudent);
+      window.removeEventListener("close-all-drawers", handleCloseAll);
+    };
   }, []);
+
+  // Hardware Back Button (Android Capacitor) & Escape Key handler
+  useEffect(() => {
+    const handleHwBack = (e) => {
+      if (studentDrawerOpen || trainerDrawerOpen || mobileMenuOpen) {
+        e.preventDefault();
+        setStudentDrawerOpen(false);
+        setTrainerDrawerOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("hardware-back", handleHwBack);
+
+    let backListener;
+    const setupBackListener = async () => {
+      try {
+        backListener = await CapApp.addListener("backButton", () => {
+          // 1. Dispatch custom hardware-back event so open modals/drawers close first
+          const hwBackEvent = new CustomEvent("hardware-back", { cancelable: true });
+          const handled = !window.dispatchEvent(hwBackEvent);
+
+          if (handled) {
+            return;
+          }
+
+          // 2. Determine current path and tab parameter
+          const pathname = location.pathname;
+          const searchParams = new URLSearchParams(location.search);
+          const tab = searchParams.get("tab");
+
+          // Identify Root Dashboards
+          const isStudentRoot = (pathname === "/dashboard" || pathname === "/dashboard/") && (!tab || tab === "dashboard");
+          const isTrainerRoot = (pathname === "/trainer" || pathname === "/trainer/") && (!tab || tab === "students") && !pathname.includes("/students/");
+
+          if (isStudentRoot || isTrainerRoot || pathname === "/" || pathname === "/auth") {
+            CapApp.exitApp();
+          } else {
+            // Inner screen or child section -> return to root dashboard or parent directory
+            if (pathname.includes("/trainer/students/")) {
+              navigate("/trainer?tab=students", { replace: true });
+            } else if (pathname === "/dashboard" && tab && tab !== "dashboard") {
+              navigate("/dashboard", { replace: true });
+            } else if (pathname === "/trainer" && tab && tab !== "students") {
+              navigate("/trainer?tab=students", { replace: true });
+            } else {
+              navigate(-1);
+            }
+          }
+        });
+      } catch (e) {
+        // Web environment fallback
+      }
+    };
+
+    setupBackListener();
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        const hwBackEvent = new CustomEvent("hardware-back", { cancelable: true });
+        const handled = !window.dispatchEvent(hwBackEvent);
+        if (!handled) {
+          setStudentDrawerOpen(false);
+          setTrainerDrawerOpen(false);
+          setMobileMenuOpen(false);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("hardware-back", handleHwBack);
+      if (backListener && typeof backListener.remove === "function") {
+        backListener.remove();
+      }
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [studentDrawerOpen, trainerDrawerOpen, mobileMenuOpen, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     let ticking = false;
@@ -58,32 +154,52 @@ export const Navbar = () => {
 
   const handleLogout = async () => {
     try {
+      setStudentDrawerOpen(false);
+      setTrainerDrawerOpen(false);
+      setMobileMenuOpen(false);
+      navigate("/auth?mode=login", { replace: true });
       await logout();
-      navigate("/auth?mode=login");
     } catch (error) {
       console.error("Logout failed:", error);
     }
   };
 
-  const isLinkActive = (path) => location.pathname === path;
   const isStudentDashboard = location.pathname.startsWith("/dashboard");
   const isTrainerPortal = location.pathname.startsWith("/trainer") || currentUser?.role === "trainer";
   const activeTab = searchParams.get("tab") || (isTrainerPortal ? "students" : "dashboard");
 
   const handleStudentNav = (tabId) => {
+    const isCurrentRoot = !searchParams.get("tab") || searchParams.get("tab") === "dashboard";
+    const isNewRoot = tabId === "dashboard";
+
     if (isStudentDashboard) {
-      setSearchParams({ tab: tabId });
+      if (isCurrentRoot) {
+        setSearchParams(isNewRoot ? {} : { tab: tabId });
+      } else if (isNewRoot) {
+        setSearchParams({}, { replace: true });
+      } else {
+        setSearchParams({ tab: tabId }, { replace: true });
+      }
     } else {
-      navigate(`/dashboard?tab=${tabId}`);
+      navigate(isNewRoot ? "/dashboard" : `/dashboard?tab=${tabId}`);
     }
     setStudentDrawerOpen(false);
   };
 
   const handleTrainerNav = (tabId) => {
+    const isCurrentRoot = !searchParams.get("tab") || searchParams.get("tab") === "students";
+    const isNewRoot = tabId === "students";
+
     if (location.pathname === "/trainer") {
-      setSearchParams({ tab: tabId });
+      if (isCurrentRoot) {
+        setSearchParams(isNewRoot ? {} : { tab: tabId });
+      } else if (isNewRoot) {
+        setSearchParams({}, { replace: true });
+      } else {
+        setSearchParams({ tab: tabId }, { replace: true });
+      }
     } else {
-      navigate(`/trainer?tab=${tabId}`);
+      navigate(isNewRoot ? "/trainer" : `/trainer?tab=${tabId}`, { replace: true });
     }
     setTrainerDrawerOpen(false);
   };
@@ -92,7 +208,7 @@ export const Navbar = () => {
     { id: "dashboard", label: "Dashboard", icon: <Home size={20} /> },
     { id: "workouts", label: "Workouts", icon: <Dumbbell size={20} /> },
     { id: "progress", label: "Progress", icon: <TrendingUp size={20} /> },
-    { id: "happiness", label: "Happiness Index", icon: <Heart size={20} /> },
+    { id: "happiness", label: "Happiness Score", icon: <Heart size={20} /> },
     { id: "calendar", label: "Calendar", icon: <Calendar size={20} /> },
     { id: "biometrics", label: "Biometrics", icon: <Activity size={20} /> },
     { id: "achievements", label: "Achievements", icon: <Trophy size={20} /> },
@@ -124,17 +240,17 @@ export const Navbar = () => {
                 src="/logo.jpg"
                 alt="Smile"
                 style={{
-                  width: "60px",
-                  height: "60px",
+                  width: "clamp(44px, 8vw, 60px)",
+                  height: "clamp(44px, 8vw, 60px)",
                   borderRadius: "50%",
                   objectFit: "cover"
                 }}
               />
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <h1 style={{ fontSize: "29px", fontWeight: "700", color: "rgba(15, 122, 38, 1)", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                <h1 style={{ fontSize: "clamp(1.65rem, 5.5vw, 32px)", fontWeight: "700", color: "rgba(15, 122, 38, 1)", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
                   Smile
                 </h1>
-                <span style={{ fontSize: "13px", fontWeight: "600", color: "#c07a21", textTransform: "none", letterSpacing: "0.5px", margin: 0 }}>
+                <span style={{ fontSize: "clamp(0.8rem, 2.75vw, 14.5px)", fontWeight: "600", color: "#c07a21", textTransform: "none", letterSpacing: "0.5px", margin: 0 }}>
                   By The Meditation Grove
                 </span>
               </div>
@@ -207,10 +323,10 @@ export const Navbar = () => {
 
             <Link to="/dashboard" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: "10px" }}>
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                <h1 style={{ fontSize: "22px", fontWeight: "700", color: "#143e23", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
+                <h1 style={{ fontSize: "clamp(1.32rem, 5vw, 24px)", fontWeight: "700", color: "#143e23", lineHeight: "1.1", margin: 0, fontFamily: "'Playfair Display', serif" }}>
                   Smile
                 </h1>
-                <span style={{ fontSize: "11px", fontWeight: "600", color: "#c07a21", letterSpacing: "0.3px", margin: 0 }}>
+                <span style={{ fontSize: "clamp(0.75rem, 2.75vw, 12px)", fontWeight: "600", color: "#c07a21", letterSpacing: "0.3px", margin: 0 }}>
                   By The Meditation Grove
                 </span>
               </div>
@@ -231,8 +347,13 @@ export const Navbar = () => {
               display: "flex" 
             }}
           >
+            {/* Backdrop */}
             <div 
               onClick={() => setStudentDrawerOpen(false)}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                setStudentDrawerOpen(false);
+              }}
               style={{
                 position: "absolute",
                 top: 0,
@@ -241,8 +362,12 @@ export const Navbar = () => {
                 height: "100%",
                 background: "rgba(0, 0, 0, 0.45)",
                 backdropFilter: "blur(3px)",
-                WebkitBackdropFilter: "blur(3px)"
+                WebkitBackdropFilter: "blur(3px)",
+                cursor: "pointer"
               }}
+              role="button"
+              aria-label="Close navigation drawer backdrop"
+              tabIndex={0}
             />
 
             <div 
@@ -271,10 +396,10 @@ export const Navbar = () => {
                       style={{ width: "46px", height: "46px", borderRadius: "50%", objectFit: "cover", border: "1.5px solid #e2f1e7" }}
                     />
                     <div style={{ display: "flex", flexDirection: "column" }}>
-                      <h2 style={{ fontSize: "20px", fontWeight: "700", color: "#143e23", margin: 0, lineHeight: 1.1, fontFamily: "'Playfair Display', serif" }}>
+                      <h2 style={{ fontSize: "22px", fontWeight: "700", color: "#143e23", margin: 0, lineHeight: 1.1, fontFamily: "'Playfair Display', serif" }}>
                         Smile
                       </h2>
-                      <span style={{ fontSize: "10.5px", fontWeight: "600", color: "#c07a21", margin: 0 }}>
+                      <span style={{ fontSize: "11.5px", fontWeight: "600", color: "#c07a21", margin: 0 }}>
                         By The Meditation Grove
                       </span>
                     </div>
@@ -282,9 +407,28 @@ export const Navbar = () => {
 
                   <button
                     onClick={() => setStudentDrawerOpen(false)}
-                    style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: "4px" }}
+                    onTouchEnd={(e) => {
+                      e.preventDefault();
+                      setStudentDrawerOpen(false);
+                    }}
+                    style={{ 
+                      background: "#f1f5f9", 
+                      border: "1px solid #cbd5e1", 
+                      color: "#334155", 
+                      cursor: "pointer", 
+                      width: "42px",
+                      height: "42px",
+                      borderRadius: "50%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                      padding: 0
+                    }}
+                    aria-label="Close navigation menu"
                   >
-                    <X size={20} />
+                    <X size={22} strokeWidth={2.5} />
                   </button>
                 </div>
 
@@ -295,6 +439,7 @@ export const Navbar = () => {
                       <button
                         key={item.id}
                         onClick={() => handleStudentNav(item.id)}
+                        onTouchEnd={() => handleStudentNav(item.id)}
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -346,10 +491,8 @@ export const Navbar = () => {
                 </div>
 
                 <button
-                  onClick={() => {
-                    setStudentDrawerOpen(false);
-                    handleLogout();
-                  }}
+                  onClick={handleLogout}
+                  onTouchEnd={handleLogout}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -459,6 +602,10 @@ export const Navbar = () => {
           {/* Backdrop */}
           <div 
             onClick={() => setTrainerDrawerOpen(false)}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              setTrainerDrawerOpen(false);
+            }}
             style={{
               position: "absolute",
               top: 0,
@@ -467,8 +614,12 @@ export const Navbar = () => {
               height: "100%",
               background: "rgba(0, 0, 0, 0.45)",
               backdropFilter: "blur(3px)",
-              WebkitBackdropFilter: "blur(3px)"
+              WebkitBackdropFilter: "blur(3px)",
+              cursor: "pointer"
             }}
+            role="button"
+            aria-label="Close trainer drawer overlay"
+            tabIndex={0}
           />
 
           {/* Left Slide-in Container */}
@@ -510,9 +661,28 @@ export const Navbar = () => {
 
                 <button
                   onClick={() => setTrainerDrawerOpen(false)}
-                  style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: "4px" }}
+                  onTouchEnd={(e) => {
+                    e.preventDefault();
+                    setTrainerDrawerOpen(false);
+                  }}
+                  style={{ 
+                    background: "#f1f5f9", 
+                    border: "1px solid #cbd5e1", 
+                    color: "#334155", 
+                    cursor: "pointer", 
+                    width: "42px",
+                    height: "42px",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.08)",
+                    padding: 0
+                  }}
+                  aria-label="Close trainer drawer"
                 >
-                  <X size={22} />
+                  <X size={22} strokeWidth={2.5} />
                 </button>
               </div>
 
@@ -525,6 +695,7 @@ export const Navbar = () => {
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <button
                     onClick={() => handleTrainerNav("students")}
+                    onTouchEnd={() => handleTrainerNav("students")}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -545,6 +716,54 @@ export const Navbar = () => {
                     <Users size={19} style={{ color: location.pathname === "/trainer" && activeTab === "students" ? "#143e23" : "#64748b" }} />
                     <span>Trainer Control Desk</span>
                   </button>
+
+                  <button
+                    onClick={() => handleTrainerNav("attendance")}
+                    onTouchEnd={() => handleTrainerNav("attendance")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      width: "100%",
+                      padding: "12px 14px",
+                      border: "none",
+                      borderRadius: "12px",
+                      background: location.pathname === "/trainer" && activeTab === "attendance" ? "#e2f1e7" : "transparent",
+                      color: location.pathname === "/trainer" && activeTab === "attendance" ? "#143e23" : "#475569",
+                      fontWeight: location.pathname === "/trainer" && activeTab === "attendance" ? 700 : 500,
+                      fontSize: "0.93rem",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.2s ease"
+                    }}
+                  >
+                    <Calendar size={19} style={{ color: location.pathname === "/trainer" && activeTab === "attendance" ? "#143e23" : "#64748b" }} />
+                    <span>Attendance</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleTrainerNav("fees")}
+                    onTouchEnd={() => handleTrainerNav("fees")}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      width: "100%",
+                      padding: "12px 14px",
+                      border: "none",
+                      borderRadius: "12px",
+                      background: location.pathname === "/trainer" && activeTab === "fees" ? "#e2f1e7" : "transparent",
+                      color: location.pathname === "/trainer" && activeTab === "fees" ? "#143e23" : "#475569",
+                      fontWeight: location.pathname === "/trainer" && activeTab === "fees" ? 700 : 500,
+                      fontSize: "0.93rem",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.2s ease"
+                    }}
+                  >
+                    <CreditCard size={19} style={{ color: location.pathname === "/trainer" && activeTab === "fees" ? "#143e23" : "#64748b" }} />
+                    <span>Fees Tracking</span>
+                  </button>
                 </div>
               </div>
 
@@ -557,6 +776,7 @@ export const Navbar = () => {
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <button
                     onClick={() => handleTrainerNav("library")}
+                    onTouchEnd={() => handleTrainerNav("library")}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -576,29 +796,6 @@ export const Navbar = () => {
                   >
                     <Library size={19} style={{ color: location.pathname === "/trainer" && activeTab === "library" ? "#143e23" : "#64748b" }} />
                     <span>Exercises</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleTrainerNav("assign")}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      width: "100%",
-                      padding: "12px 14px",
-                      border: "none",
-                      borderRadius: "12px",
-                      background: location.pathname === "/trainer" && activeTab === "assign" ? "#e2f1e7" : "transparent",
-                      color: location.pathname === "/trainer" && activeTab === "assign" ? "#143e23" : "#475569",
-                      fontWeight: location.pathname === "/trainer" && activeTab === "assign" ? 700 : 500,
-                      fontSize: "0.93rem",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      transition: "all 0.2s ease"
-                    }}
-                  >
-                    <CalendarRange size={19} style={{ color: location.pathname === "/trainer" && activeTab === "assign" ? "#143e23" : "#64748b" }} />
-                    <span>Assign Exercises</span>
                   </button>
                 </div>
               </div>
@@ -635,10 +832,8 @@ export const Navbar = () => {
               </div>
 
               <button
-                onClick={() => {
-                  setTrainerDrawerOpen(false);
-                  handleLogout();
-                }}
+                onClick={handleLogout}
+                onTouchEnd={handleLogout}
                 style={{
                   display: "flex",
                   alignItems: "center",

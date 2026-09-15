@@ -1,5 +1,5 @@
 import React from "react";
-import { Smile, Sparkles, Brain, CheckCircle, Info, HeartPulse } from "lucide-react";
+import { Sparkles, Brain, CheckCircle, Info, HeartPulse } from "lucide-react";
 import { LineChart } from "./SVGCharts";
 
 export const HappinessTab = ({ profile = {} }) => {
@@ -11,7 +11,7 @@ export const HappinessTab = ({ profile = {} }) => {
     if (val <= 40) return { text: "Sad", emoji: "😢", img: "sad.png" };
     if (val <= 60) return { text: "Neutral", emoji: "😐", img: "neutral.png" };
     if (val <= 80) return { text: "Happy", emoji: "😊", img: "happy.png" };
-    return { text: "Extreme Happy", emoji: "🤩", img: "extreme_happy.png" };
+    return { text: "Extremely Happy", emoji: "😍", img: "extreme_happy.png" };
   };
 
   const moodInfo = getMoodDetails(score);
@@ -34,16 +34,17 @@ export const HappinessTab = ({ profile = {} }) => {
 
   const insights = getInsights();
 
-  // Factors List Table
+  // Updated Point Calculation Rules Table
   const calcRules = [
-    { action: "Completed Workout Session", change: "+10%", severity: "positive" },
-    { action: "Perfect Routine (All assigned done)", change: "+5%", severity: "positive" },
-    { action: "Active Meditation Completed", change: "+8%", severity: "positive" },
-    { action: "Wellness Feedback Logged", change: "+2%", severity: "positive" },
-    { action: "Consecutive Streak Bonus", change: "+10%", severity: "positive" },
-    { action: "Skipped Workout Routine", change: "-10%", severity: "negative" },
-    { action: "Skipping Meditation Session", change: "-5%", severity: "negative" },
-    { action: "Full Day Inactive / Missed Logs", change: "-8%", severity: "negative" }
+    { action: "Completed Workout Session", change: "+1 pt", severity: "positive" },
+    { action: "Perfect Routine (All assigned done)", change: "+1 pt", severity: "positive" },
+    { action: "2 Consecutive Days Full Routine", change: "+3 pts", severity: "positive" },
+    { action: "Active Meditation Completed", change: "+1 pt", severity: "positive" },
+    { action: "Wellness Feedback Logged", change: "+1 pt", severity: "positive" },
+    { action: "Consecutive Streak Bonus", change: "+1 pt", severity: "positive" },
+    { action: "Skipped Workout Routine", change: "-5 pts", severity: "negative" },
+    { action: "Skipping Meditation Session", change: "-2 pts", severity: "negative" },
+    { action: "Full Day Inactive / Missed Logs", change: "-3 pts", severity: "negative" }
   ];
 
   return (
@@ -51,30 +52,68 @@ export const HappinessTab = ({ profile = {} }) => {
       {/* LEFT COLUMN: Values and guide stats */}
       <div className="col-8" style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
         
-        {/* Core Detail card */}
+        {/* Core Detail card - Responsive Vertical Stack */}
         <div className="glass-card" style={headerCard}>
-          <div style={flexRow}>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span className="text-overline">Mental State</span>
-              </div>
-              <h2 style={{ fontSize: "2.2rem", margin: "4px 0 2px", color: "var(--primary-hover)" }}>
-                Happiness Index: {score}%
-              </h2>
-              <h3 style={{ fontSize: "1.2rem", color: "var(--accent-color)", margin: "0 0 12px 0" }}>
-                Status: {moodInfo.text} {moodInfo.emoji}
-              </h3>
-              <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", lineHeight: "1.5" }}>
-                The Happiness Index maps metabolic logs, feedback tags, meditation and physical workouts to trace your emotional balance dynamically.
-              </p>
-            </div>
-            <div style={imgContainer}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", width: "100%" }}>
+            
+            {/* 1. Happiness Score header on ONE clean line without awkward wrapping */}
+            <h2 
+              style={{ 
+                fontSize: "clamp(1.4rem, 4.5vw, 2.3rem)", 
+                fontWeight: "800", 
+                color: "#143e23", 
+                margin: "0 0 16px 0",
+                whiteSpace: "nowrap",
+                letterSpacing: "-0.5px",
+                lineHeight: "1.2",
+                textAlign: "center"
+              }}
+            >
+              Happiness Score: {score}%
+            </h2>
+
+            {/* 2. Happiness Image directly below, centered & responsive */}
+            <div 
+              style={{ 
+                width: "100%", 
+                maxWidth: "220px", 
+                height: "auto", 
+                margin: "0 auto 16px auto", 
+                display: "flex", 
+                alignItems: "center", 
+                justifyContent: "center" 
+              }}
+            >
               <img 
                 src={`/happiness_index/${moodInfo.img}`} 
                 alt="Happiness state illustration" 
-                style={moodImg}
+                style={{ 
+                  width: "100%", 
+                  maxHeight: "200px", 
+                  objectFit: "contain", 
+                  borderRadius: "16px",
+                  filter: "drop-shadow(0 6px 14px rgba(0,0,0,0.08))"
+                }}
               />
             </div>
+
+            {/* 3. Below image: Status text */}
+            <h3 
+              style={{ 
+                fontSize: "clamp(1.1rem, 3.5vw, 1.35rem)", 
+                fontWeight: "700", 
+                color: "#c07a21", 
+                margin: "0 0 12px 0",
+                textAlign: "center",
+                lineHeight: "1.3"
+              }}
+            >
+              Status: {moodInfo.text} {moodInfo.emoji}
+            </h3>
+
+            <p style={{ color: "var(--muted-text)", fontSize: "0.88rem", lineHeight: "1.5", maxWidth: "540px", margin: "0 auto 20px auto", textAlign: "center" }}>
+              The Happiness Score maps metabolic logs, feedback tags, meditation and physical workouts to trace your emotional balance dynamically.
+            </p>
           </div>
           
           <div style={sliderTrack}>
@@ -96,7 +135,7 @@ export const HappinessTab = ({ profile = {} }) => {
         <div className="glass-card">
           <h3 style={titleStyle}><Brain size={20} /> How It Is Calculated</h3>
           <p style={{ color: "var(--muted-text)", fontSize: "0.85rem", margin: "4px 0 15px 0" }}>
-            Your points adapt daily based on completion, meditation activities and feedback logs.
+            Your points adapt daily based on workout routines, consistency streaks, meditation, and feedback logs.
           </p>
 
           <div style={tableContainer}>
@@ -151,10 +190,10 @@ export const HappinessTab = ({ profile = {} }) => {
         <div className="glass-card">
           <h3 style={titleStyle}><Info size={18} /> Tips to Improve Score</h3>
           <ul style={tipsList}>
-            <li>🧘 Practice breathing (Pranayama) like Nadi Shodhana to settle nerves (+8%).</li>
-            <li>⏱ Log workout feedback difficulty to register mindset status (+2%).</li>
-            <li>🔥 Maintain a 3+ day streak to triggers consecutive consistency bonuses.</li>
-            <li>❤️ Avoid skipping planned workouts; choose light Warmups if short on time.</li>
+            <li>🧘 Practice breathing (Pranayama) like Nadi Shodhana to settle nerves (+1 pt).</li>
+            <li>⏱ Log workout feedback difficulty to register mindset status (+1 pt).</li>
+            <li>🔥 Maintain a 2+ day streak to trigger consecutive consistency bonuses (+3 pts).</li>
+            <li>❤️ Avoid skipping planned workouts (-5 pts); choose light Warmups if short on time.</li>
           </ul>
         </div>
 
@@ -172,7 +211,7 @@ export const HappinessTab = ({ profile = {} }) => {
                     fontWeight: "bold", 
                     color: log.change >= 0 ? "#2E7D32" : "#D32F2F" 
                   }}>
-                    {log.change >= 0 ? `+${log.change}%` : `${log.change}%`}
+                    {log.change >= 0 ? `+${log.change} pts` : `${log.change} pts`}
                   </span>
                 </div>
                 <p style={logEventText}>{log.event}</p>
@@ -181,7 +220,7 @@ export const HappinessTab = ({ profile = {} }) => {
             ))}
             {historyLogs.length === 0 && (
               <p style={{ color: "var(--muted-text)", fontSize: "0.85rem", fontStyle: "italic", textAlign: "center", padding: "10px" }}>
-                No events logged yet. Complete today's schedule workouts!
+                No events logged yet. Complete today's scheduled workouts!
               </p>
             )}
           </div>
@@ -197,24 +236,6 @@ const headerCard = {
   padding: "28px",
   position: "relative",
   overflow: "hidden"
-};
-
-const flexRow = {
-  display: "flex",
-  gap: "20px",
-  alignItems: "center"
-};
-
-const imgContainer = {
-  width: "140px",
-  height: "140px",
-  flexShrink: 0
-};
-
-const moodImg = {
-  width: "100%",
-  height: "100%",
-  objectFit: "contain"
 };
 
 const titleStyle = {

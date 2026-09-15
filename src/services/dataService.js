@@ -42,7 +42,36 @@ const initLocalDb = () => {
         fullName: "Alex Rivera",
         phone: "+1 555-0199",
         role: "student",
+        chapter: "Nedumangad",
         registrationCompleted: true
+      },
+      "student_test_five": {
+        uid: "student_test_five",
+        email: "test5@gmail.com",
+        fullName: "Test Five",
+        phone: "+91 9876543210",
+        role: "student",
+        chapter: "Nedumangad",
+        registrationCompleted: true,
+        profile: {
+          dob: "1997-04-15",
+          age: 29,
+          gender: "Male",
+          height: 172,
+          weight: 68,
+          bmi: 23.0,
+          bmiCategory: "Normal Weight",
+          bloodGroup: "O+",
+          occupation: "Student",
+          chapter: "Nedumangad"
+        },
+        assessment: {
+          conditions: { diabetes: false, bpHigh: false, stress: true },
+          medications: "None",
+          injuries: "None",
+          allergies: "None",
+          goals: "Improve posture and stamina"
+        }
       }
     };
     localStorage.setItem("mg_users", JSON.stringify(defaultUsers));
@@ -78,6 +107,44 @@ const initLocalDb = () => {
       allergies: "None",
       goals: "Prefers low-impact cardio, core stability, and relieving back pain"
     }));
+  } else {
+    // Ensure Test Five is present in existing mg_users cache if missing
+    try {
+      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
+      const hasTestFive = Object.values(users).some(u => (u.email || "").toLowerCase() === "test5@gmail.com");
+      if (!hasTestFive) {
+        users["student_test_five"] = {
+          uid: "student_test_five",
+          email: "test5@gmail.com",
+          fullName: "Test Five",
+          phone: "+91 9876543210",
+          role: "student",
+          chapter: "Nedumangad",
+          registrationCompleted: true,
+          profile: {
+            dob: "1997-04-15",
+            age: 29,
+            gender: "Male",
+            height: 172,
+            weight: 68,
+            bmi: 23.0,
+            bmiCategory: "Normal Weight",
+            bloodGroup: "O+",
+            occupation: "Student",
+            chapter: "Nedumangad"
+          },
+          assessment: {
+            conditions: { diabetes: false, bpHigh: false, stress: true },
+            medications: "None",
+            injuries: "None",
+            allergies: "None",
+            goals: "Improve posture and stamina"
+          }
+        };
+        localStorage.setItem("mg_users", JSON.stringify(users));
+      }
+    } catch (e) {}
+  }
 
     // Seed sample initial workout for Alex Rivera
     const sampleWorkouts = [
@@ -131,7 +198,6 @@ const initLocalDb = () => {
       lastWorkoutDate: new Date().toISOString().split('T')[0]
     };
     localStorage.setItem("mg_streak_student_test_alex_rivera", JSON.stringify(streaks));
-  }
 
   const storedExs = localStorage.getItem("mg_exercises");
   if (!storedExs || JSON.parse(storedExs).length < 30) {
@@ -139,496 +205,160 @@ const initLocalDb = () => {
   }
 };
 
-// Execute local DB configuration check
-initLocalDb();
+// Execute local DB configuration check only when running offline without Firebase
+if (!isFirebaseConfigured) {
+  initLocalDb();
+} else {
+  // Purge any stale mock seed keys from local storage so UI never shows mock students
+  try {
+    localStorage.removeItem("mg_users");
+    localStorage.removeItem("mg_auth_passwords");
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && (key.includes("student_test") || key.includes("alex_rivera"))) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch (e) {}
+
+  const storedExs = localStorage.getItem("mg_exercises");
+  if (!storedExs || JSON.parse(storedExs).length < 30) {
+    try {
+      localStorage.setItem("mg_exercises", JSON.stringify(DEFAULT_EXERCISES));
+    } catch (e) {}
+  }
+}
+
+import { authService } from "./authService";
+import { studentService } from "./studentService";
+import { trainerService } from "./trainerService";
 
 export const dataService = {
-  // Authentication
+  // Authentication Delegation
   async register(email, password, fullName, phone, role) {
-    let userObj = {
-      email,
-      fullName,
-      phone: phone || "",
-      role: role || "student",
-      registrationCompleted: role === "trainer" ? true : false
-    };
-
-    if (isFirebaseConfigured) {
-      try {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const user = userCredential.user;
-        userObj.uid = user.uid;
-        
-        try {
-          await sendEmailVerification(user);
-        } catch (e) {
-          console.warn("Could not dispatch email verification:", e);
-        }
-        
-        await setDoc(doc(db, "users", user.uid), {
-          ...userObj,
-          createdAt: serverTimestamp()
-        }).catch(err => console.warn("Firestore setDoc register warning:", err));
-
-        if (role === "student") {
-          await setDoc(doc(db, "streaks", user.uid), {
-            currentStreak: 0,
-            longestStreak: 0,
-            lastWorkoutDate: ""
-          }).catch(() => {});
-        }
-      } catch (error) {
-        console.error("Firestore Register Error: ", error);
-        throw error;
-      }
-    } else {
-      userObj.uid = "usr_" + Date.now();
-      const passwords = JSON.parse(localStorage.getItem("mg_auth_passwords") || "{}");
-      passwords[email] = password;
-      localStorage.setItem("mg_auth_passwords", JSON.stringify(passwords));
-    }
-
-    // Always persist to local storage for zero-failure fallback
-    const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-    users[userObj.uid] = userObj;
-    localStorage.setItem("mg_users", JSON.stringify(users));
-
-    return { success: true, user: userObj };
+    return authService.register(email, password, fullName, phone, role);
   },
 
   async login(email, password) {
-    if (!email || !password) {
-      throw new Error("auth/missing-credentials");
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-
-    if (isFirebaseConfigured) {
-      try {
-        const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
-        const user = userCredential.user;
-
-        // Fetch User profile role
-        const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists()) {
-          const userData = userDoc.data();
-          return { success: true, user: userData };
-        } else {
-          // Self-heal profile document if missing in Firestore
-          const defaultRole = cleanEmail.includes("trainer") ? "trainer" : "student";
-          const fallbackUserData = {
-            uid: user.uid,
-            email: user.email || cleanEmail,
-            fullName: user.displayName || cleanEmail.split('@')[0],
-            phone: "",
-            role: defaultRole,
-            registrationCompleted: false,
-            createdAt: new Date().toISOString()
-          };
-          await setDoc(doc(db, "users", user.uid), fallbackUserData);
-          return { success: true, user: fallbackUserData };
-        }
-      } catch (error) {
-        console.error("Firestore Login Error:", error);
-
-        // Check if account exists in local seed storage (for dev testing)
-        const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-        const passwords = JSON.parse(localStorage.getItem("mg_auth_passwords") || "{}");
-        const matchedUser = Object.values(users).find(u => u.email.toLowerCase() === cleanEmail);
-
-        if (matchedUser && passwords[matchedUser.email] === password) {
-          console.log("ℹ️ Authenticated via local fallback for seed account.");
-          return { success: true, user: matchedUser };
-        }
-
-        throw error;
-      }
-    } else {
-      // Local Storage Login
-      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-      const passwords = JSON.parse(localStorage.getItem("mg_auth_passwords") || "{}");
-
-      const matchedUser = Object.values(users).find(u => u.email.toLowerCase() === cleanEmail);
-      if (!matchedUser) {
-        throw new Error("auth/user-not-found");
-      }
-
-      if (passwords[matchedUser.email] !== password) {
-        throw new Error("auth/wrong-password");
-      }
-
-      if (matchedUser.emailVerified === false) {
-        throw new Error("auth/email-not-verified");
-      }
-
-      return { success: true, user: matchedUser };
-    }
-  },
-
-  async verifyLocalEmail(email, code) {
-    if (isFirebaseConfigured) {
-      return { success: true };
-    } else {
-      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-      const matchedUser = Object.values(users).find(u => u.email.toLowerCase() === email.toLowerCase());
-      if (!matchedUser) {
-        throw new Error("auth/user-not-found");
-      }
-      if (code === "123456" || matchedUser.verificationCode === code) {
-        matchedUser.emailVerified = true;
-        users[matchedUser.uid] = matchedUser;
-        localStorage.setItem("mg_users", JSON.stringify(users));
-        return { success: true, user: matchedUser };
-      } else {
-        throw new Error("auth/invalid-verification-code");
-      }
-    }
-  },
-
-  async resendVerificationEmail(email, password) {
-    if (isFirebaseConfigured) {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      await sendEmailVerification(userCredential.user);
-      await signOut(auth);
-      return { success: true };
-    } else {
-      return { success: true };
-    }
+    return authService.login(email, password);
   },
 
   async logout() {
-    if (isFirebaseConfigured) {
-      await signOut(auth);
-    }
-    return { success: true };
+    return authService.logout();
   },
 
   subscribeToAuth(onChange) {
-    if (isFirebaseConfigured && auth) {
-      return onAuthStateChanged(auth, async (firebaseUser) => {
-        if (firebaseUser) {
-          try {
-            const userDocRef = doc(db, "users", firebaseUser.uid);
-            let uDoc = await getDoc(userDocRef).catch(() => null);
-            
-            if (uDoc && uDoc.exists()) {
-              onChange(uDoc.data());
-            } else {
-              // Self-heal & provision missing user doc in Firestore
-              const role = firebaseUser.email?.toLowerCase().includes("trainer") ? "trainer" : "student";
-              const userData = {
-                uid: firebaseUser.uid,
-                email: firebaseUser.email || "",
-                fullName: firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : "User"),
-                phone: "",
-                role: role,
-                registrationCompleted: role === "trainer",
-                createdAt: serverTimestamp()
-              };
-              await setDoc(userDocRef, userData, { merge: true }).catch(err => console.warn("Failed to set user doc:", err));
-              onChange({
-                ...userData,
-                createdAt: new Date().toISOString()
-              });
-            }
-          } catch (e) {
-            console.warn("Firestore user fetch warning:", e.message);
-            const role = firebaseUser.email?.toLowerCase().includes("trainer") ? "trainer" : "student";
-            const fallbackUserData = {
-              uid: firebaseUser.uid,
-              email: firebaseUser.email || "",
-              fullName: firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : "User"),
-              phone: "",
-              role: role,
-              registrationCompleted: role === "trainer",
-              createdAt: new Date().toISOString()
-            };
-            onChange(fallbackUserData);
-          }
-        } else {
-          onChange(null);
-        }
-      });
-    } else {
-      onChange(null);
-      return () => {};
-    }
+    return authService.subscribeToAuth(onChange);
   },
 
-  // Onboarding Biometric Profile
-  // Onboarding Biometric Profile
-  async getStudentProfile(uid, udata = null) {
-    let profile = null;
-
-    // Extract embedded profile or fields from user document if present
-    if (udata) {
-      if (udata.profile && typeof udata.profile === 'object') {
-        profile = { ...udata.profile };
-      } else if (udata.height || udata.weight || udata.age || udata.bmi) {
-        profile = {
-          dob: udata.dob || "",
-          age: udata.age || 0,
-          gender: udata.gender || "Not specified",
-          height: udata.height || 0,
-          weight: udata.weight || 0,
-          bmi: udata.bmi || 0,
-          bmiCategory: udata.bmiCategory || "Normal Weight",
-          bloodGroup: udata.bloodGroup || "Not specified",
-          occupation: udata.occupation || "Not specified"
-        };
-      }
-    }
-
-    if (isFirebaseConfigured && uid) {
-      try {
-        const docRef = doc(db, "profiles", uid);
-        const snapshot = await getDoc(docRef);
-        if (snapshot.exists()) {
-          profile = { ...profile, ...snapshot.data() };
-        } else {
-          // Check alternate collection paths (e.g. /userProfiles/{uid})
-          const altRef = doc(db, "userProfiles", uid);
-          const altSnap = await getDoc(altRef);
-          if (altSnap.exists()) {
-            profile = { ...profile, ...altSnap.data() };
-          }
-        }
-      } catch (e) {
-        console.warn("Error fetching profile document for", uid, e);
-      }
-    }
-
-    if (!profile && uid) {
-      try {
-        const localProf = JSON.parse(localStorage.getItem(`mg_profile_${uid}`));
-        if (localProf) profile = { ...localProf };
-      } catch (e) {}
-    }
-
-    // Provision fresh test profile for Alex Rivera (student.test@smile.com) if no profile doc is saved yet
-    if (!profile && (uid === "student_test_alex_rivera" || udata?.email?.toLowerCase() === "student.test@smile.com" || udata?.fullName === "Alex Rivera")) {
-      profile = {
-        dob: "1998-05-12",
-        age: 28,
-        gender: "Male",
-        height: 175,
-        weight: 70,
-        bmi: 22.8,
-        bmiCategory: "Normal Weight",
-        bloodGroup: "O+",
-        occupation: "Engineer",
-        phone: "+1 555-0199"
-      };
-      if (isFirebaseConfigured && uid) {
-        setDoc(doc(db, "profiles", uid), profile).catch(() => {});
-      }
-    }
-
-    return profile;
-  },
-
+  // Student Profile & Onboarding Delegation
   async saveStudentProfile(uid, profile) {
-    if (isFirebaseConfigured) {
-      await setDoc(doc(db, "profiles", uid), profile).catch(e => console.warn("Firestore save profile warning:", e));
-      await updateDoc(doc(db, "users", uid), { 
-        profile: profile
-      }).catch(async () => {
-        await setDoc(doc(db, "users", uid), {
-          uid,
-          profile: profile,
-          createdAt: serverTimestamp()
-        }, { merge: true }).catch(() => {});
-      });
-      
-      const historyCollectionRef = doc(db, "history", `${uid}_${new Date().toISOString().split('T')[0]}`);
-      await setDoc(historyCollectionRef, {
-        uid,
-        date: new Date().toISOString().split('T')[0],
-        weight: parseFloat(profile.weight),
-        bmi: parseFloat(profile.bmi)
-      }).catch(() => {});
-    }
-
-    // Always update local storage
-    localStorage.setItem(`mg_profile_${uid}`, JSON.stringify(profile));
-    const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-    if (users[uid]) {
-      users[uid].profile = profile;
-      localStorage.setItem("mg_users", JSON.stringify(users));
-    }
-
-    const key = `mg_history_${uid}`;
-    const history = JSON.parse(localStorage.getItem(key)) || [];
-    const today = new Date().toISOString().split('T')[0];
-    const index = history.findIndex(h => h.date === today);
-    const newEntry = { date: today, weight: parseFloat(profile.weight), bmi: parseFloat(profile.bmi) };
-    if (index > -1) {
-      history[index] = newEntry;
-    } else {
-      history.push(newEntry);
-    }
-    localStorage.setItem(key, JSON.stringify(history));
-
-    return { success: true };
+    return studentService.saveProfile(uid, profile);
   },
 
-  // Onboarding Health Assessment
-  async getHealthAssessment(uid, udata = null) {
-    let assessment = null;
-
-    if (udata) {
-      if (udata.assessment && typeof udata.assessment === 'object') {
-        assessment = { ...udata.assessment };
-      } else if (udata.conditions || udata.medicalConditions || udata.goals || udata.injuries) {
-        assessment = {
-          conditions: udata.conditions || udata.medicalConditions || {},
-          medications: udata.medications || "None",
-          injuries: udata.injuries || "None",
-          allergies: udata.allergies || "None",
-          goals: udata.goals || "General physical fitness and relaxation"
-        };
-      }
-    }
-
-    if (isFirebaseConfigured && uid) {
-      try {
-        const docRef = doc(db, "assessments", uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          assessment = { ...assessment, ...docSnap.data() };
-        } else {
-          const medRef = doc(db, "medicalInfo", uid);
-          const medSnap = await getDoc(medRef);
-          if (medSnap.exists()) {
-            assessment = { ...assessment, ...medSnap.data() };
-          }
-        }
-      } catch (e) {
-        console.warn("Error fetching assessment document for", uid, e);
-      }
-    }
-
-    if (!assessment && uid) {
-      try {
-        const localAss = JSON.parse(localStorage.getItem(`mg_assessment_${uid}`));
-        if (localAss) assessment = { ...localAss };
-      } catch (e) {}
-    }
-
-    if (!assessment && (uid === "student_test_alex_rivera" || udata?.email?.toLowerCase() === "student.test@smile.com" || udata?.fullName === "Alex Rivera")) {
-      assessment = {
-        conditions: {
-          backPain: true,
-          asthma: true
-        },
-        medications: "Albuterol inhaler",
-        injuries: "Lower Back Herniation (L5-S1)",
-        allergies: "None",
-        goals: "Prefers low-impact cardio, core stability, and relieving back pain"
-      };
-      if (isFirebaseConfigured && uid) {
-        setDoc(doc(db, "assessments", uid), assessment).catch(() => {});
-      }
-    }
-
-    return assessment;
+  async getStudentProfile(uid) {
+    const student = await studentService.getStudent(uid);
+    return student?.profile || null;
   },
 
   async saveHealthAssessment(uid, assessment) {
-    if (isFirebaseConfigured) {
-      await setDoc(doc(db, "assessments", uid), assessment).catch(e => console.warn("Firestore save assessment warning:", e));
-      await updateDoc(doc(db, "users", uid), { 
-        assessment,
-        registrationCompleted: true 
-      }).catch(async () => {
-        await setDoc(doc(db, "users", uid), {
-          uid,
-          assessment,
-          registrationCompleted: true
-        }, { merge: true }).catch(() => {});
-      });
-    }
-
-    // Always update local storage
-    localStorage.setItem(`mg_assessment_${uid}`, JSON.stringify(assessment));
-    const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-    if (users[uid]) {
-      users[uid].registrationCompleted = true;
-      users[uid].assessment = assessment;
-      localStorage.setItem("mg_users", JSON.stringify(users));
-    }
-
-    return { success: true };
+    return studentService.saveAssessment(uid, assessment);
   },
 
-  // Exercise Library Management
-  async getExercises() {
-    if (isFirebaseConfigured) {
-      try {
-        const colRef = collection(db, "exercises");
-        const snap = await getDocs(colRef);
-        const existingDocs = snap.docs;
-        const defaultIds = new Set(DEFAULT_EXERCISES.map(ex => ex.id));
-        
-        // Remove foreign/incorrect exercises from Firestore
-        for (const docObj of existingDocs) {
-          if (!defaultIds.has(docObj.id)) {
-            try {
-              await deleteDoc(doc(db, "exercises", docObj.id));
-            } catch (de) {
-              console.warn("Failed to delete foreign doc:", docObj.id, de);
-            }
-          }
-        }
-        
-        // Upsert default exercises
-        const existingMap = new Map(existingDocs.map(d => [d.id, d.data()]));
-        for (const ex of DEFAULT_EXERCISES) {
-          const existing = existingMap.get(ex.id);
-          if (!existing || existing.name !== ex.name || existing.category !== ex.category) {
-            await setDoc(doc(db, "exercises", ex.id), ex);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to seed/upsert exercises to Firestore:", err);
-      }
-      return DEFAULT_EXERCISES;
-    } else {
-      localStorage.setItem("mg_exercises", JSON.stringify(DEFAULT_EXERCISES));
-      return DEFAULT_EXERCISES;
-    }
+  async getHealthAssessment(uid) {
+    const student = await studentService.getStudent(uid);
+    return student?.assessment || null;
   },
 
-  async addExercise(exercise) {
-    const id = "ex_" + Date.now();
-    const finalEx = { id, ...exercise };
+  // Trainer Directory Delegation
+  async getAllStudents(forceServer = false) {
+    return trainerService.getStudentsForTrainer(null, forceServer);
+  },
 
-    if (isFirebaseConfigured) {
-      await setDoc(doc(db, "exercises", id), finalEx);
-    } else {
-      const exercises = JSON.parse(localStorage.getItem("mg_exercises")) || DEFAULT_EXERCISES;
-      exercises.push(finalEx);
-      localStorage.setItem("mg_exercises", JSON.stringify(exercises));
-    }
-    return finalEx;
+  subscribeToStudents(callback) {
+    return trainerService.subscribeToStudents(null, callback);
+  },
+
+  async addStudentByEmail(email, trainerId) {
+    return trainerService.addStudentByEmail(email, trainerId);
+  },
+
+  async removeStudentFromTrainer(studentId, trainerId) {
+    return trainerService.removeStudentFromTrainer(studentId, trainerId);
   },
 
   // Workout Systems
   async getStudentWorkouts(studentId) {
+    let remoteWorkouts = [];
     if (isFirebaseConfigured) {
-      const q = query(collection(db, "workouts"), where("studentId", "==", studentId));
-      const querySnapshot = await getDocs(q);
-      return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      return workouts.filter(w => w.studentId === studentId);
+      try {
+        const q = query(collection(db, "workouts"), where("studentId", "==", studentId));
+        const querySnapshot = await getDocs(q);
+        remoteWorkouts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      } catch (err) {
+        console.warn("Firestore getDocs /workouts warning:", err);
+      }
     }
+
+    const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]").filter(w => w.studentId === studentId);
+    
+    // Self-healing merge of remote and local workouts (Remote Firestore documents take precedence)
+    const mergedMap = new Map();
+    
+    // 1. Load local workouts first
+    localWorkouts.forEach(w => {
+      if (!w) return;
+      const key = w.id || `${w.studentId}_${w.name}_${w.dateAssigned || w.createdAt}`;
+      mergedMap.set(key, w);
+    });
+
+    // 2. Overlay remote Firestore workouts (source of truth)
+    remoteWorkouts.forEach(rw => {
+      if (!rw) return;
+      const matchKey = `${rw.studentId}_${rw.name}_${rw.dateAssigned || rw.createdAt}`;
+      let targetKey = rw.id;
+
+      // Deduplicate if a local record has the same name and dateAssigned
+      if (!mergedMap.has(rw.id)) {
+        for (const [k, v] of mergedMap.entries()) {
+          const vMatchKey = `${v.studentId}_${v.name}_${v.dateAssigned || v.createdAt}`;
+          if (k === rw.id || vMatchKey === matchKey) {
+            targetKey = k;
+            break;
+          }
+        }
+      }
+
+      const existing = mergedMap.get(targetKey) || {};
+      const merged = { ...existing, ...rw, id: rw.id };
+      if (targetKey !== rw.id) {
+        mergedMap.delete(targetKey);
+      }
+      mergedMap.set(rw.id, merged);
+    });
+
+    const result = Array.from(mergedMap.values());
+    
+    // Sync back merged results to localStorage cache so offline cache stays updated
+    try {
+      const allLocal = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+      const otherWorkouts = allLocal.filter(w => w.studentId !== studentId);
+      localStorage.setItem("mg_workouts", JSON.stringify([...otherWorkouts, ...result]));
+      localStorage.setItem(`mg_workouts_${studentId}`, JSON.stringify(result));
+    } catch (e) {}
+
+    return result;
   },
 
-  async assignWorkout(studentId, workoutName, description, exercisesList, metadata = {}) {
+  async assignWorkout(studentId, workoutName, description, exercisesList, metadata = {}, trainerId = null) {
     const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     const newWorkout = {
       studentId,
+      trainerId: trainerId || metadata.trainerId || null,
+      createdBy: trainerId || metadata.trainerId || null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
       name: workoutName,
       description,
       dateAssigned: metadata.assignmentDate || todayStr,
@@ -663,17 +393,22 @@ export const dataService = {
       }))
     };
 
+    let docId = "w_" + Date.now();
     if (isFirebaseConfigured) {
-      const docRef = await addDoc(collection(db, "workouts"), newWorkout);
-      return { id: docRef.id, ...newWorkout };
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const id = "w_" + Date.now();
-      const finalWorkout = { id, ...newWorkout };
-      workouts.push(finalWorkout);
-      localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-      return finalWorkout;
+      try {
+        const docRef = await addDoc(collection(db, "workouts"), newWorkout);
+        docId = docRef.id;
+      } catch (err) {
+        console.warn("Firestore addDoc /workouts warning, using local dual write:", err);
+      }
     }
+
+    const finalWorkout = { id: docId, ...newWorkout };
+    const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    workouts.push(finalWorkout);
+    localStorage.setItem("mg_workouts", JSON.stringify(workouts));
+
+    return finalWorkout;
   },
 
   async updateWorkoutAssign(workoutId, exercisesList) {
@@ -689,101 +424,84 @@ export const dataService = {
     }
   },
 
-  async logWorkoutCompletion(workoutId, itemLogs, overallFeedback = null) {
-    // itemLogs is array of { exerciseId, completedReps, completedSets, completedDuration, difficulty, energyLevel, painLevel, comments }
-    if (isFirebaseConfigured) {
-      const docRef = doc(db, "workouts", workoutId);
-      const snap = await getDoc(docRef);
-      if (snap.exists()) {
-        const workout = snap.data();
-        
-        let completedCount = 0;
-        const updatedItems = workout.items.map(item => {
-          const log = itemLogs.find(l => l.exerciseId === item.exerciseId);
-          if (log) {
-            const isCompleted = log.completedSets >= (item.sets || 1) || log.completedDuration >= (item.duration || 1) || log.completedRounds >= (item.rounds || 1);
-            if (isCompleted) completedCount++;
-            return { ...item, ...log };
-          }
-          return item;
-        });
+  async logWorkoutCompletion(workoutId, itemLogs = [], overallFeedback = null) {
+    let workout = null;
+    let updates = {};
 
-        const percent = Math.min(100, Math.round((completedCount / workout.items.length) * 100));
-        
-        const updates = {
-          items: updatedItems,
-          completed: percent >= 80, // count as active completion if overall percent is high
-          completionPercentage: percent,
-          completedAt: new Date().toISOString()
-        };
-
-        if (overallFeedback) {
-          updates.feedback = overallFeedback;
-          if (overallFeedback.completed !== undefined) {
-            updates.completed = overallFeedback.completed;
-          }
-          if (overallFeedback.completionPercentage !== undefined) {
-            updates.completionPercentage = overallFeedback.completionPercentage;
-          }
+    if (isFirebaseConfigured && workoutId) {
+      try {
+        const docRef = doc(db, "workouts", workoutId);
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          workout = snap.data();
         }
-        await updateDoc(docRef, updates);
-
-        // Update streak details on active completion
-        if (updates.completed) {
-          await this.incrementStreak(workout.studentId);
-          // Log to progress logs history
-          const activeMins = updatedItems.reduce((acc, curr) => acc + (parseInt(curr.completedDuration) || 0), 0);
-          await this.logFitnessActivity(workout.studentId, activeMins, 1);
-        }
-        return { success: true };
+      } catch (e) {
+        console.warn("Firestore getDoc workout error:", e);
       }
-      throw new Error("Workout not found");
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const index = workouts.findIndex(w => w.id === workoutId);
-      if (index > -1) {
-        const workout = workouts[index];
-        let completedCount = 0;
-
-        const updatedItems = workout.items.map(item => {
-          const log = itemLogs.find(l => l.exerciseId === item.exerciseId);
-          if (log) {
-            // Check completed repetitions or sets compared to plan targets
-            const targetSets = item.sets || 1;
-            const progressRatio = log.completedSets / targetSets;
-            if (progressRatio >= 0.8 || log.completedRounds >= (item.rounds || 1) || log.completedDuration >= (item.duration || 1)) completedCount++; // mark completed if sets meet 80%
-            return { ...item, ...log };
-          }
-          return item;
-        });
-
-        const percent = Math.min(100, Math.round((completedCount / workout.items.length) * 100));
-        workout.items = updatedItems;
-        workout.completed = percent >= 80;
-        workout.completionPercentage = percent;
-        workout.completedAt = new Date().toISOString();
-
-        if (overallFeedback) {
-          workout.feedback = overallFeedback;
-          if (overallFeedback.completed !== undefined) {
-            workout.completed = overallFeedback.completed;
-          }
-          if (overallFeedback.completionPercentage !== undefined) {
-            workout.completionPercentage = overallFeedback.completionPercentage;
-          }
-        }
-        
-        localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-
-        if (workout.completed) {
-          this.incrementStreak(workout.studentId);
-          const activeMins = updatedItems.reduce((acc, curr) => acc + (parseInt(curr.completedDuration) || 0), 0);
-          this.logFitnessActivity(workout.studentId, activeMins, 1);
-        }
-        return { success: true, workout };
-      }
-      throw new Error("Workout not found");
     }
+
+    if (!workout) {
+      const localW = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+      workout = localW.find(w => w.id === workoutId);
+    }
+
+    const items = workout?.items || [];
+    let completedCount = 0;
+    const updatedItems = items.map(item => {
+      const log = itemLogs.find(l => (l.exerciseId || l.id) === (item.exerciseId || item.id));
+      if (log) {
+        completedCount++;
+        return { ...item, ...log };
+      }
+      return item;
+    });
+
+    const percent = items.length > 0 ? Math.min(100, Math.round((completedCount / items.length) * 100)) : 100;
+
+    updates = {
+      items: updatedItems,
+      completed: true,
+      status: "completed",
+      skipped: false,
+      completionPercentage: percent > 0 ? percent : 100,
+      completedAt: new Date().toISOString()
+    };
+
+    if (overallFeedback) {
+      updates.feedback = overallFeedback;
+    }
+
+    if (isFirebaseConfigured && workoutId) {
+      try {
+        const docRef = doc(db, "workouts", workoutId);
+        await setDoc(docRef, updates, { merge: true });
+      } catch (err) {
+        console.warn("Firestore logWorkoutCompletion setDoc warning:", err);
+      }
+    }
+
+    // Always dual-write to local storage cache
+    const localW = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    const idx = localW.findIndex(w => w.id === workoutId);
+    if (idx !== -1) {
+      localW[idx] = { ...localW[idx], ...updates };
+      localStorage.setItem("mg_workouts", JSON.stringify(localW));
+    }
+    const studentId = workout?.studentId;
+    if (studentId) {
+      const sKey = `mg_workouts_${studentId}`;
+      const sList = JSON.parse(localStorage.getItem(sKey) || "[]");
+      const sIdx = sList.findIndex(w => w.id === workoutId);
+      if (sIdx !== -1) {
+        sList[sIdx] = { ...sList[sIdx], ...updates };
+        localStorage.setItem(sKey, JSON.stringify(sList));
+      }
+      await this.incrementStreak(studentId).catch(() => {});
+      const activeMins = updatedItems.reduce((acc, curr) => acc + (parseInt(curr.completedDuration || curr.duration) || 0), 0);
+      await this.logFitnessActivity(studentId, activeMins, 1).catch(() => {});
+    }
+
+    return { success: true, workout: { ...workout, ...updates } };
   },
 
   // Streaks Management
@@ -908,274 +626,20 @@ export const dataService = {
 
   // Trainer Portal Actions
   async getAllStudents(forceServer = false) {
-    const studentMap = new Map();
-
-    if (isFirebaseConfigured) {
-      // 1. Fetch registered user documents directly from Cloud Firestore 'users' collection
-      try {
-        const usersRef = collection(db, "users");
-        const snapshot = forceServer 
-          ? await getDocsFromServer(usersRef).catch(() => getDocs(usersRef))
-          : await getDocs(usersRef);
-        
-        for (const userDoc of snapshot.docs) {
-          try {
-            const udata = userDoc.data();
-            if (!udata) continue;
-            
-            const emailLower = (udata.email || "").toLowerCase();
-            const nameLower = (udata.fullName || udata.displayName || "").toLowerCase();
-            const role = (udata.role || "student").toLowerCase();
-            
-            if (role === "trainer" || emailLower.includes("trainer") || nameLower.includes("trainer")) continue;
-            if (role === "admin" || emailLower.includes("admin") || nameLower.includes("admin")) continue;
-            if (emailLower.includes("jane@") || nameLower.includes("jane doe")) continue;
-            if (udata.removed || role === "removed_student") continue;
-
-            const uidKey = udata.uid || userDoc.id || emailLower;
-            const profile = await this.getStudentProfile(uidKey, udata).catch(() => null);
-            const assessment = await this.getHealthAssessment(uidKey, udata).catch(() => null);
-            const workouts = await this.getStudentWorkouts(uidKey).catch(() => []);
-            const streak = await this.getStreak(uidKey).catch(() => null);
-            const history = await this.getFitnessHistory(uidKey).catch(() => []);
-
-            studentMap.set(uidKey, {
-              uid: uidKey,
-              role: "student",
-              fullName: udata.fullName || udata.displayName || (emailLower ? emailLower.split("@")[0] : "Student"),
-              ...udata,
-              profile,
-              assessment,
-              workouts,
-              streak: streak || { currentStreak: 0, longestStreak: 0 },
-              history: history || []
-            });
-          } catch (itemErr) {
-            console.warn("Error processing student doc:", itemErr);
-          }
-        }
-      } catch (err) {
-        console.warn("Firestore fetch students error:", err);
-      }
-
-      // 2. Scan secondary Firestore collections (/profiles, /userProfiles, /assessments) to recover any unlinked Firestore records
-      const altCollections = ["profiles", "userProfiles", "assessments"];
-      for (const colName of altCollections) {
-        try {
-          const colRef = collection(db, colName);
-          const colSnap = await getDocs(colRef);
-          for (const cdoc of colSnap.docs) {
-            const cdata = cdoc.data() || {};
-            const uid = cdoc.id || cdata.uid;
-            const email = (cdata.email || "").toLowerCase();
-            
-            if (uid && !studentMap.has(uid) && !email.includes("trainer") && !email.includes("admin")) {
-              const newStudentDoc = {
-                uid,
-                email: cdata.email || `${uid}@student.com`,
-                fullName: cdata.fullName || cdata.displayName || (cdata.email ? cdata.email.split("@")[0] : "Student"),
-                role: "student",
-                registrationCompleted: true,
-                createdAt: serverTimestamp()
-              };
-              await setDoc(doc(db, "users", uid), newStudentDoc, { merge: true }).catch(() => {});
-              
-              const profile = await this.getStudentProfile(uid, cdata).catch(() => null);
-              const assessment = await this.getHealthAssessment(uid, cdata).catch(() => null);
-              const workouts = await this.getStudentWorkouts(uid).catch(() => []);
-              const streak = await this.getStreak(uid).catch(() => null);
-              const history = await this.getFitnessHistory(uid).catch(() => []);
-
-              studentMap.set(uid, {
-                ...newStudentDoc,
-                profile,
-                assessment,
-                workouts,
-                streak: streak || { currentStreak: 0, longestStreak: 0 },
-                history: history || []
-              });
-            }
-          }
-        } catch (colErr) {
-          console.warn(`Alt collection ${colName} scan warning:`, colErr);
-        }
-      }
-    }
-
-    // 3. Always scan Local Storage 'mg_users' to merge any locally saved student accounts
-    try {
-      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-      for (const u of Object.values(users)) {
-        if (!u) continue;
-        
-        const emailLower = (u.email || "").toLowerCase();
-        const role = (u.role || "student").toLowerCase();
-        
-        if (role === "trainer" || emailLower.includes("trainer")) continue;
-        if (role === "admin" || emailLower.includes("admin")) continue;
-        if (emailLower.includes("jane@")) continue;
-
-        const key = u.uid || emailLower;
-        if (!studentMap.has(key)) {
-          const profile = await this.getStudentProfile(u.uid, u).catch(() => null);
-          const assessment = await this.getHealthAssessment(u.uid, u).catch(() => null);
-          const workouts = await this.getStudentWorkouts(u.uid).catch(() => []);
-          const streak = await this.getStreak(u.uid).catch(() => null);
-          const history = await this.getFitnessHistory(u.uid).catch(() => []);
-
-          studentMap.set(key, {
-            ...u,
-            role: "student",
-            fullName: u.fullName || emailLower.split("@")[0],
-            profile,
-            assessment,
-            workouts,
-            streak,
-            history
-          });
-        }
-      }
-    } catch (e) {
-      console.warn("Local storage students fetch warning:", e);
-    }
-
-    return Array.from(studentMap.values());
+    return trainerService.getStudentsForTrainer(null, forceServer);
   },
 
   async removeStudentFromTrainer(studentId, trainerId) {
-    if (!studentId) return;
-
-    if (isFirebaseConfigured) {
-      try {
-        const userRef = doc(db, "users", studentId);
-        await deleteDoc(userRef).catch(async () => {
-          await updateDoc(userRef, { trainerId: null, removed: true, role: "removed_student" });
-        });
-      } catch (err) {
-        console.warn("Firestore remove student link error:", err);
-      }
-    }
-
-    try {
-      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-      if (users[studentId]) {
-        delete users[studentId];
-        localStorage.setItem("mg_users", JSON.stringify(users));
-      }
-    } catch (e) {
-      console.warn("Local storage remove student error:", e);
-    }
+    return trainerService.removeStudentFromTrainer(studentId, trainerId);
   },
 
   // Active Real-Time Listener for Students Directory
   subscribeToStudents(callback) {
-    // Immediately fetch and pass initial students list
-    this.getAllStudents()
-      .then(students => callback(students))
-      .catch(err => console.error("Initial students fetch error:", err));
-
-    if (!isFirebaseConfigured) {
-      return () => {};
-    }
-
-    try {
-      const unsubscribe = onSnapshot(
-        collection(db, "users"),
-        async () => {
-          try {
-            const updatedStudents = await this.getAllStudents();
-            callback(updatedStudents);
-          } catch (err) {
-            console.error("onSnapshot student refetch error:", err);
-          }
-        },
-        (err) => {
-          console.warn("onSnapshot users listener warning:", err);
-          this.getAllStudents().then(students => callback(students)).catch(() => {});
-        }
-      );
-
-      return unsubscribe;
-    } catch (e) {
-      console.warn("Failed to attach subscribeToStudents onSnapshot:", e);
-      return () => {};
-    }
+    return trainerService.subscribeToStudents(callback);
   },
 
   async addStudentByEmail(email, trainerId) {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) throw new Error("Email is required");
-
-    if (isFirebaseConfigured) {
-      try {
-        const q = query(collection(db, "users"), where("email", "==", cleanEmail));
-        const snapshot = await getDocs(q);
-        if (!snapshot.empty) {
-          const userDoc = snapshot.docs[0];
-          await updateDoc(doc(db, "users", userDoc.id), {
-            trainerId: trainerId || auth.currentUser?.uid || null,
-            role: "student"
-          });
-          return { id: userDoc.id, ...userDoc.data(), trainerId };
-        } else {
-          const docId = "usr_" + Date.now();
-          const newStudentData = {
-            uid: docId,
-            email: cleanEmail,
-            fullName: cleanEmail.split("@")[0],
-            role: "student",
-            trainerId: trainerId || auth.currentUser?.uid || null,
-            createdAt: serverTimestamp(),
-            registrationCompleted: false
-          };
-          await setDoc(doc(db, "users", docId), newStudentData);
-          return { id: docId, ...newStudentData };
-        }
-      } catch (err) {
-        console.error("Firestore add student error:", err);
-        throw err;
-      }
-    }
-
-    const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-    let targetKey = Object.keys(users).find(k => (users[k].email || "").toLowerCase() === cleanEmail);
-    if (targetKey) {
-      users[targetKey].trainerId = trainerId || "trainer_local";
-    } else {
-      targetKey = "std_" + Date.now();
-      users[targetKey] = {
-        uid: targetKey,
-        email: cleanEmail,
-        fullName: cleanEmail.split("@")[0],
-        role: "student",
-        trainerId: trainerId || "trainer_local",
-        registrationCompleted: false
-      };
-    }
-    localStorage.setItem("mg_users", JSON.stringify(users));
-    return users[targetKey];
-  },
-
-  async removeStudentFromTrainer(studentId, trainerId) {
-    if (!studentId) return;
-    if (isFirebaseConfigured) {
-      try {
-        const userRef = doc(db, "users", studentId);
-        await updateDoc(userRef, { trainerId: null });
-      } catch (err) {
-        console.warn("Firestore remove student link error:", err);
-      }
-    }
-
-    try {
-      const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
-      if (users[studentId]) {
-        users[studentId].trainerId = null;
-        localStorage.setItem("mg_users", JSON.stringify(users));
-      }
-    } catch (e) {
-      console.warn("Local storage remove student error:", e);
-    }
+    return trainerService.addStudentByEmail(email, trainerId);
   },
 
   // Exercise Library Management
@@ -1229,14 +693,19 @@ export const dataService = {
   },
 
   // Batch assign multiple workouts in one action
-  async assignMultipleWorkouts(studentId, workoutsStaged) {
+  async assignMultipleWorkouts(studentId, workoutsStaged, trainerId = null) {
     const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     
     // Prepare all workout objects
     const workoutsToSave = workoutsStaged.map(w => {
       const metadata = w.metadata || {};
       return {
         studentId,
+        trainerId: trainerId || metadata.trainerId || null,
+        createdBy: trainerId || metadata.trainerId || null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
         name: w.name,
         description: w.description || "",
         dateAssigned: metadata.assignmentDate || todayStr,
@@ -1272,33 +741,38 @@ export const dataService = {
       };
     });
 
+    const savedWorkouts = [];
+    const now = Date.now();
+
     if (isFirebaseConfigured) {
-      const batch = writeBatch(db);
-      const savedWorkouts = [];
-
-      for (const w of workoutsToSave) {
-        const docRef = doc(collection(db, "workouts"));
-        batch.set(docRef, w);
-        savedWorkouts.push({ id: docRef.id, ...w });
+      try {
+        const batch = writeBatch(db);
+        for (const w of workoutsToSave) {
+          const docRef = doc(collection(db, "workouts"));
+          const finalItem = { id: docRef.id, ...w };
+          batch.set(docRef, w);
+          savedWorkouts.push(finalItem);
+        }
+        await batch.commit();
+      } catch (err) {
+        console.warn("Firestore batch write workouts warning, using dual local persistence:", err);
       }
-
-      await batch.commit();
-      return savedWorkouts;
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const savedWorkouts = [];
-      const now = Date.now();
-
-      workoutsToSave.forEach((w, idx) => {
-        const id = `w_${now}_${idx}`;
-        const finalWorkout = { id, ...w };
-        workouts.push(finalWorkout);
-        savedWorkouts.push(finalWorkout);
-      });
-
-      localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-      return savedWorkouts;
     }
+
+    const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    workoutsToSave.forEach((w, idx) => {
+      const id = savedWorkouts[idx]?.id || `w_${now}_${idx}`;
+      const finalWorkout = { id, ...w };
+      if (!localWorkouts.some(existing => existing.id === id)) {
+        localWorkouts.push(finalWorkout);
+      }
+      if (!savedWorkouts[idx]) {
+        savedWorkouts.push(finalWorkout);
+      }
+    });
+
+    localStorage.setItem("mg_workouts", JSON.stringify(localWorkouts));
+    return savedWorkouts;
   },
 
   // Completion Logs
@@ -1388,18 +862,35 @@ export const dataService = {
   async updateWorkout(workoutId, updatedFields) {
     if (isFirebaseConfigured) {
       const docRef = doc(db, "workouts", workoutId);
-      await updateDoc(docRef, updatedFields);
-      return { id: workoutId, ...updatedFields };
-    } else {
-      const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const idx = workouts.findIndex(w => w.id === workoutId);
-      if (idx !== -1) {
-        workouts[idx] = { ...workouts[idx], ...updatedFields };
-        localStorage.setItem("mg_workouts", JSON.stringify(workouts));
-        return workouts[idx];
-      }
-      throw new Error("Workout not found");
+      await updateDoc(docRef, updatedFields).catch(async (err) => {
+        console.warn("Firestore updateDoc /workouts error, trying setDoc merge:", err);
+        await setDoc(docRef, updatedFields, { merge: true }).catch(() => {});
+      });
     }
+
+    // Always update Local Storage Cache
+    const workouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+    const idx = workouts.findIndex(w => w.id === workoutId);
+    if (idx !== -1) {
+      workouts[idx] = { ...workouts[idx], ...updatedFields };
+      localStorage.setItem("mg_workouts", JSON.stringify(workouts));
+    }
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("mg_workouts_")) {
+        try {
+          const list = JSON.parse(localStorage.getItem(key) || "[]");
+          const sIdx = list.findIndex(w => w.id === workoutId);
+          if (sIdx !== -1) {
+            list[sIdx] = { ...list[sIdx], ...updatedFields };
+            localStorage.setItem(key, JSON.stringify(list));
+          }
+        } catch (e) {}
+      }
+    }
+
+    return { id: workoutId, ...updatedFields };
   },
 
   async updateWorkoutLog(logId, updatedFields) {
@@ -1417,5 +908,61 @@ export const dataService = {
       }
       throw new Error("Workout log not found");
     }
+  },
+
+  // Fees Tracking Management (Per Student + Month/Year)
+  async getFeeRecords(year, month) {
+    const monthStr = String(month).padStart(2, "0");
+    const key = `mg_fee_records_${year}_${monthStr}`;
+
+    if (isFirebaseConfigured) {
+      try {
+        const q = query(
+          collection(db, "feeRecords"),
+          where("year", "==", year),
+          where("month", "==", month)
+        );
+        const snap = await getDocs(q);
+        const records = {};
+        snap.forEach(docSnap => {
+          const data = docSnap.data();
+          if (data && data.studentId) {
+            records[data.studentId] = data;
+          }
+        });
+        localStorage.setItem(key, JSON.stringify(records));
+        return records;
+      } catch (e) {
+        console.warn("Firestore getFeeRecords error:", e);
+      }
+    }
+
+    return JSON.parse(localStorage.getItem(key) || "{}");
+  },
+
+  async saveFeeRecord(record) {
+    const { studentId, year, month } = record;
+    const monthStr = String(month).padStart(2, "0");
+    const docId = `fee_${studentId}_${year}_${monthStr}`;
+    const fullRecord = {
+      ...record,
+      id: docId,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (isFirebaseConfigured) {
+      try {
+        await setDoc(doc(db, "feeRecords", docId), fullRecord, { merge: true });
+      } catch (e) {
+        console.warn("Firestore saveFeeRecord error:", e);
+      }
+    }
+
+    const key = `mg_fee_records_${year}_${monthStr}`;
+    const localMap = JSON.parse(localStorage.getItem(key) || "{}");
+    localMap[studentId] = fullRecord;
+    localStorage.setItem(key, JSON.stringify(localMap));
+
+    return { success: true, record: fullRecord };
   }
 };
