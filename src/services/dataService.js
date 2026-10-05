@@ -956,6 +956,10 @@ export const dataService = {
     return feeService.saveFeeRecord(record);
   },
 
+  async resetAndCleanupTestFeeRecords() {
+    return feeService.resetAndCleanupTestFeeRecords();
+  },
+
   // Class Attendance Management (Delegates to clean attendanceService)
   async getClassAttendance(chapter, dateStr) {
     return attendanceService.getAttendance(chapter, dateStr);
