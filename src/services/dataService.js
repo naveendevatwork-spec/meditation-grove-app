@@ -1,4 +1,5 @@
 import { auth, db, isFirebaseConfigured } from "./firebase";
+import { attendanceService } from "./attendanceService";
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -681,6 +682,12 @@ export const dataService = {
 
     if (isFirebaseConfigured) {
       const docRef = await addDoc(collection(db, "exercises"), record);
+      // Also cache locally so UI updates immediately
+      try {
+        const existing = JSON.parse(localStorage.getItem("mg_exercises") || "[]");
+        existing.push({ id: docRef.id, ...record });
+        localStorage.setItem("mg_exercises", JSON.stringify(existing));
+      } catch (e) {}
       return { id: docRef.id, ...record };
     } else {
       const existing = await this.getExercises();
@@ -690,6 +697,31 @@ export const dataService = {
       localStorage.setItem("mg_exercises", JSON.stringify(existing));
       return newRecord;
     }
+  },
+
+  // Alias so both addExercise and createExercise work
+  async addExercise(exerciseData) {
+    return this.createExercise(exerciseData);
+  },
+
+  async deleteExercise(exerciseId) {
+    if (isFirebaseConfigured) {
+      try {
+        await deleteDoc(doc(db, "exercises", exerciseId));
+      } catch (err) {
+        console.warn("Firestore deleteDoc /exercises warning:", err);
+        throw err;
+      }
+    }
+
+    // Always remove from local cache
+    try {
+      const existing = JSON.parse(localStorage.getItem("mg_exercises") || "[]");
+      const filtered = existing.filter(ex => ex.id !== exerciseId);
+      localStorage.setItem("mg_exercises", JSON.stringify(filtered));
+    } catch (e) {}
+
+    return { success: true };
   },
 
   // Batch assign multiple workouts in one action
@@ -940,6 +972,68 @@ export const dataService = {
     return JSON.parse(localStorage.getItem(key) || "{}");
   },
 
+  subscribeToFeeRecords(year, month, callback) {
+    if (typeof callback !== "function") return () => {};
+
+    const numYear = Number(year);
+    const numMonth = Number(month);
+    const monthStr = String(numMonth).padStart(2, "0");
+    const cacheKey = `mg_fee_records_${numYear}_${monthStr}`;
+
+    // 1. Deliver local cache if present for instant 0ms rendering
+    let hasCached = false;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        hasCached = true;
+        callback(JSON.parse(cached));
+      }
+    } catch (e) {}
+
+    if (!isFirebaseConfigured || !db) {
+      if (!hasCached) callback({});
+      return () => {};
+    }
+
+    // 2. Attach Firestore realtime listener
+    try {
+      const q = query(
+        collection(db, "feeRecords"),
+        where("year", "==", numYear),
+        where("month", "==", numMonth)
+      );
+
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          const records = {};
+          snap.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.studentId) {
+              records[data.studentId] = data;
+            }
+          });
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(records));
+          } catch (e) {}
+          callback(records);
+        },
+        (err) => {
+          console.warn("Fee records listener warning:", err?.code, err?.message);
+          if (!hasCached) {
+            callback({});
+          }
+        }
+      );
+
+      return unsub;
+    } catch (err) {
+      console.warn("Failed to subscribe to fee records:", err);
+      if (!hasCached) callback({});
+      return () => {};
+    }
+  },
+
   async saveFeeRecord(record) {
     const { studentId, year, month } = record;
     const monthStr = String(month).padStart(2, "0");
@@ -964,5 +1058,18 @@ export const dataService = {
     localStorage.setItem(key, JSON.stringify(localMap));
 
     return { success: true, record: fullRecord };
+  },
+
+  // Class Attendance Management (Delegates to clean attendanceService)
+  async getClassAttendance(chapter, dateStr) {
+    return attendanceService.getAttendance(chapter, dateStr);
+  },
+
+  subscribeToClassAttendance(chapter, dateStr, callback) {
+    return attendanceService.subscribeToAttendance(chapter, dateStr, callback);
+  },
+
+  async saveClassAttendance(attendanceData) {
+    return attendanceService.saveAttendance(attendanceData);
   }
 };

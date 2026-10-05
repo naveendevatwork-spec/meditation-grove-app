@@ -166,28 +166,31 @@ export const authService = {
             if (uDoc && uDoc.exists()) {
               onChange(uDoc.data());
             } else {
-              const role = firebaseUser.email?.toLowerCase().includes("trainer") ? "trainer" : "student";
+              const trainerSnap = await getDoc(doc(db, "trainers", firebaseUser.uid)).catch(() => null);
+              const isTrainer = (trainerSnap && trainerSnap.exists()) || firebaseUser.email?.toLowerCase().includes("trainer") || firebaseUser.email?.toLowerCase().includes("admin");
+              const role = isTrainer ? "trainer" : "student";
               const userData = {
                 uid: firebaseUser.uid,
                 email: firebaseUser.email || "",
                 fullName: firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : "User"),
                 phone: "",
                 role: role,
-                registrationCompleted: role === "trainer",
+                registrationCompleted: true,
                 createdAt: new Date().toISOString()
               };
               await setDoc(userDocRef, userData, { merge: true }).catch(() => {});
               onChange(userData);
             }
           } catch (e) {
-            const role = firebaseUser.email?.toLowerCase().includes("trainer") ? "trainer" : "student";
+            const isTrainer = firebaseUser.email?.toLowerCase().includes("trainer") || firebaseUser.email?.toLowerCase().includes("admin");
+            const role = isTrainer ? "trainer" : "student";
             onChange({
               uid: firebaseUser.uid,
               email: firebaseUser.email || "",
               fullName: firebaseUser.displayName || "User",
               phone: "",
               role: role,
-              registrationCompleted: role === "trainer",
+              registrationCompleted: true,
               createdAt: new Date().toISOString()
             });
           }
