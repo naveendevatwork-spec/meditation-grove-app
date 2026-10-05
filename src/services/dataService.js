@@ -233,6 +233,7 @@ if (!isFirebaseConfigured) {
 import { authService } from "./authService";
 import { studentService } from "./studentService";
 import { trainerService } from "./trainerService";
+import { feeService } from "./feeService";
 
 export const dataService = {
   // Authentication Delegation
@@ -942,122 +943,17 @@ export const dataService = {
     }
   },
 
-  // Fees Tracking Management (Per Student + Month/Year)
+  // Fees Tracking Management (Delegates to isolated feeService)
   async getFeeRecords(year, month) {
-    const monthStr = String(month).padStart(2, "0");
-    const key = `mg_fee_records_${year}_${monthStr}`;
-
-    if (isFirebaseConfigured) {
-      try {
-        const q = query(
-          collection(db, "feeRecords"),
-          where("year", "==", year),
-          where("month", "==", month)
-        );
-        const snap = await getDocs(q);
-        const records = {};
-        snap.forEach(docSnap => {
-          const data = docSnap.data();
-          if (data && data.studentId) {
-            records[data.studentId] = data;
-          }
-        });
-        localStorage.setItem(key, JSON.stringify(records));
-        return records;
-      } catch (e) {
-        console.warn("Firestore getFeeRecords error:", e);
-      }
-    }
-
-    return JSON.parse(localStorage.getItem(key) || "{}");
+    return feeService.getFeeRecords(year, month);
   },
 
   subscribeToFeeRecords(year, month, callback) {
-    if (typeof callback !== "function") return () => {};
-
-    const numYear = Number(year);
-    const numMonth = Number(month);
-    const monthStr = String(numMonth).padStart(2, "0");
-    const cacheKey = `mg_fee_records_${numYear}_${monthStr}`;
-
-    // 1. Deliver local cache if present for instant 0ms rendering
-    let hasCached = false;
-    try {
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        hasCached = true;
-        callback(JSON.parse(cached));
-      }
-    } catch (e) {}
-
-    if (!isFirebaseConfigured || !db) {
-      if (!hasCached) callback({});
-      return () => {};
-    }
-
-    // 2. Attach Firestore realtime listener
-    try {
-      const q = query(
-        collection(db, "feeRecords"),
-        where("year", "==", numYear),
-        where("month", "==", numMonth)
-      );
-
-      const unsub = onSnapshot(
-        q,
-        (snap) => {
-          const records = {};
-          snap.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data && data.studentId) {
-              records[data.studentId] = data;
-            }
-          });
-          try {
-            localStorage.setItem(cacheKey, JSON.stringify(records));
-          } catch (e) {}
-          callback(records);
-        },
-        (err) => {
-          console.warn("Fee records listener warning:", err?.code, err?.message);
-          if (!hasCached) {
-            callback({});
-          }
-        }
-      );
-
-      return unsub;
-    } catch (err) {
-      console.warn("Failed to subscribe to fee records:", err);
-      if (!hasCached) callback({});
-      return () => {};
-    }
+    return feeService.subscribeToFeeRecords(year, month, callback);
   },
 
   async saveFeeRecord(record) {
-    const { studentId, year, month } = record;
-    const monthStr = String(month).padStart(2, "0");
-    const docId = `fee_${studentId}_${year}_${monthStr}`;
-    const fullRecord = {
-      ...record,
-      id: docId,
-      updatedAt: new Date().toISOString()
-    };
-
-    if (isFirebaseConfigured) {
-      try {
-        await setDoc(doc(db, "feeRecords", docId), fullRecord, { merge: true });
-      } catch (e) {
-        console.warn("Firestore saveFeeRecord error:", e);
-      }
-    }
-
-    const key = `mg_fee_records_${year}_${monthStr}`;
-    const localMap = JSON.parse(localStorage.getItem(key) || "{}");
-    localMap[studentId] = fullRecord;
-    localStorage.setItem(key, JSON.stringify(localMap));
-
-    return { success: true, record: fullRecord };
+    return feeService.saveFeeRecord(record);
   },
 
   // Class Attendance Management (Delegates to clean attendanceService)
