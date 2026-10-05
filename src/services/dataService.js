@@ -1,4 +1,5 @@
 import { auth, db, isFirebaseConfigured } from "./firebase";
+import { attendanceService } from "./attendanceService";
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -232,6 +233,7 @@ if (!isFirebaseConfigured) {
 import { authService } from "./authService";
 import { studentService } from "./studentService";
 import { trainerService } from "./trainerService";
+import { feeService } from "./feeService";
 
 export const dataService = {
   // Authentication Delegation
@@ -681,6 +683,12 @@ export const dataService = {
 
     if (isFirebaseConfigured) {
       const docRef = await addDoc(collection(db, "exercises"), record);
+      // Also cache locally so UI updates immediately
+      try {
+        const existing = JSON.parse(localStorage.getItem("mg_exercises") || "[]");
+        existing.push({ id: docRef.id, ...record });
+        localStorage.setItem("mg_exercises", JSON.stringify(existing));
+      } catch (e) {}
       return { id: docRef.id, ...record };
     } else {
       const existing = await this.getExercises();
@@ -690,6 +698,31 @@ export const dataService = {
       localStorage.setItem("mg_exercises", JSON.stringify(existing));
       return newRecord;
     }
+  },
+
+  // Alias so both addExercise and createExercise work
+  async addExercise(exerciseData) {
+    return this.createExercise(exerciseData);
+  },
+
+  async deleteExercise(exerciseId) {
+    if (isFirebaseConfigured) {
+      try {
+        await deleteDoc(doc(db, "exercises", exerciseId));
+      } catch (err) {
+        console.warn("Firestore deleteDoc /exercises warning:", err);
+        throw err;
+      }
+    }
+
+    // Always remove from local cache
+    try {
+      const existing = JSON.parse(localStorage.getItem("mg_exercises") || "[]");
+      const filtered = existing.filter(ex => ex.id !== exerciseId);
+      localStorage.setItem("mg_exercises", JSON.stringify(filtered));
+    } catch (e) {}
+
+    return { success: true };
   },
 
   // Batch assign multiple workouts in one action
@@ -910,59 +943,29 @@ export const dataService = {
     }
   },
 
-  // Fees Tracking Management (Per Student + Month/Year)
+  // Fees Tracking Management (Delegates to isolated feeService)
   async getFeeRecords(year, month) {
-    const monthStr = String(month).padStart(2, "0");
-    const key = `mg_fee_records_${year}_${monthStr}`;
+    return feeService.getFeeRecords(year, month);
+  },
 
-    if (isFirebaseConfigured) {
-      try {
-        const q = query(
-          collection(db, "feeRecords"),
-          where("year", "==", year),
-          where("month", "==", month)
-        );
-        const snap = await getDocs(q);
-        const records = {};
-        snap.forEach(docSnap => {
-          const data = docSnap.data();
-          if (data && data.studentId) {
-            records[data.studentId] = data;
-          }
-        });
-        localStorage.setItem(key, JSON.stringify(records));
-        return records;
-      } catch (e) {
-        console.warn("Firestore getFeeRecords error:", e);
-      }
-    }
-
-    return JSON.parse(localStorage.getItem(key) || "{}");
+  subscribeToFeeRecords(year, month, callback) {
+    return feeService.subscribeToFeeRecords(year, month, callback);
   },
 
   async saveFeeRecord(record) {
-    const { studentId, year, month } = record;
-    const monthStr = String(month).padStart(2, "0");
-    const docId = `fee_${studentId}_${year}_${monthStr}`;
-    const fullRecord = {
-      ...record,
-      id: docId,
-      updatedAt: new Date().toISOString()
-    };
+    return feeService.saveFeeRecord(record);
+  },
 
-    if (isFirebaseConfigured) {
-      try {
-        await setDoc(doc(db, "feeRecords", docId), fullRecord, { merge: true });
-      } catch (e) {
-        console.warn("Firestore saveFeeRecord error:", e);
-      }
-    }
+  // Class Attendance Management (Delegates to clean attendanceService)
+  async getClassAttendance(chapter, dateStr) {
+    return attendanceService.getAttendance(chapter, dateStr);
+  },
 
-    const key = `mg_fee_records_${year}_${monthStr}`;
-    const localMap = JSON.parse(localStorage.getItem(key) || "{}");
-    localMap[studentId] = fullRecord;
-    localStorage.setItem(key, JSON.stringify(localMap));
+  subscribeToClassAttendance(chapter, dateStr, callback) {
+    return attendanceService.subscribeToAttendance(chapter, dateStr, callback);
+  },
 
-    return { success: true, record: fullRecord };
+  async saveClassAttendance(attendanceData) {
+    return attendanceService.saveAttendance(attendanceData);
   }
 };
