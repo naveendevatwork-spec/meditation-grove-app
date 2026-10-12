@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { dataService } from "../services/dataService";
+import { dataService, getLocalTodayStr } from "../services/dataService";
 import { LineChart, BarChart } from "../components/SVGCharts";
 import { CalendarTab } from "../components/CalendarTab";
 import { ClassAttendanceTab } from "../components/ClassAttendanceTab";
@@ -10,8 +10,8 @@ import { BackButton } from "../components/BackButton";
 import jsPDF from "jspdf";
 import { SMILE_LOGO_BASE64 } from "../assets/logoBase64";
 import { 
-  Users, Library, CalendarRange, Search, HeartPulse, UserCircle2, 
-  Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw, CheckCircle2,
+  Users, Library, CalendarRange, Search, HeartPulse, UserCircle2, User,
+  Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw, CheckCircle2, XCircle, ChevronDown,
   Download, CreditCard, Wallet, Clock, ChevronLeft, IndianRupee, MoreVertical, Banknote, Calendar
 } from "lucide-react";
 
@@ -29,13 +29,27 @@ export const TrainerPortal = () => {
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [showAttendanceModal, setShowAttendanceModal] = useState(false);
   
-  // Data States
-  const [students, setStudents] = useState([]);
-  const [exercises, setExercises] = useState([]);
-  const [selectedStudent, setSelectedStudent] = useState(null);
+  // Data States - Synchronously load cached data for instant 0ms rendering
+  const [students, setStudents] = useState(() => dataService.getCachedStudents(currentUser?.uid));
+  const [exercises, setExercises] = useState(() => dataService.getCachedExercises());
+  const [selectedStudent, setSelectedStudent] = useState(() => {
+    const initialStuds = dataService.getCachedStudents(currentUser?.uid);
+    return initialStuds && initialStuds.length > 0 ? initialStuds[0] : null;
+  });
+  const [studentWorkouts, setStudentWorkouts] = useState(() => {
+    const initialStuds = dataService.getCachedStudents(currentUser?.uid);
+    const firstStudent = initialStuds && initialStuds.length > 0 ? initialStuds[0] : null;
+    const sid = firstStudent?.uid || firstStudent?.id;
+    return sid ? (dataService.getCachedStudentWorkouts?.(sid) || firstStudent?.workouts || []) : [];
+  });
   const [selectedStudentLogs, setSelectedStudentLogs] = useState([]);
   const [selectedStudentFeedback, setSelectedStudentFeedback] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    const initialStuds = dataService.getCachedStudents(currentUser?.uid);
+    const initialExs = dataService.getCachedExercises();
+    const hasCache = Array.isArray(initialStuds) && initialStuds.length > 0 && Array.isArray(initialExs) && initialExs.length > 0;
+    return !hasCache;
+  });
   const [errorState, setErrorState] = useState(null);
 
   // Record Editing States (Requirement 9: Trainer can edit student workout records)
@@ -515,13 +529,23 @@ export const TrainerPortal = () => {
       setStudents(studs);
       setExercises(exs);
       
-      // Auto-select first student if available and none selected
-      if (studs.length > 0 && !selectedStudent) {
-        setSelectedStudent(studs[0]);
-      }
+      // Auto-select first student if available and none selected or keep matching selection
+      setSelectedStudent(prev => {
+        if (!prev && studs.length > 0) return studs[0];
+        if (prev && studs.length > 0) {
+          const matched = studs.find(s => s.uid === prev.uid || s.email === prev.email);
+          return matched || prev;
+        }
+        return prev;
+      });
     } catch (e) {
       console.error("Portal data fetch error:", e);
-      setErrorState("Unable to load students or exercises. Please verify database connection.");
+      setStudents(prev => {
+        if (!prev || prev.length === 0) {
+          setErrorState("Unable to load students or exercises. Please verify database connection.");
+        }
+        return prev;
+      });
     } finally {
       setLoading(false);
     }
@@ -672,6 +696,9 @@ export const TrainerPortal = () => {
         comments: trainerLogNotes
       }));
 
+      const nowIso = new Date().toISOString();
+      const localToday = getLocalTodayStr();
+
       await dataService.logWorkoutCompletion(w.id, itemLogs, {
         completed: true,
         completedBy: "trainer",
@@ -680,16 +707,45 @@ export const TrainerPortal = () => {
 
       await dataService.updateWorkout(w.id, {
         completed: true,
+        completedBy: "trainer",
         skipped: false,
         status: "completed",
-        completedAt: new Date().toISOString()
+        completedAt: nowIso,
+        dateCompleted: localToday
+      });
+
+      // Optimistically update selected student's workouts state
+      const targetSid = selectedStudent.uid || selectedStudent.id;
+      setStudentWorkouts(prev => {
+        return prev.map(item => item.id === w.id ? {
+          ...item,
+          completed: true,
+          status: "completed",
+          completedBy: "trainer",
+          completedAt: nowIso,
+          dateCompleted: localToday
+        } : item);
+      });
+      setSelectedStudent(prev => {
+        if (!prev) return null;
+        const currentWorkouts = prev.workouts || [];
+        const updated = currentWorkouts.map(item => item.id === w.id ? {
+          ...item,
+          completed: true,
+          status: "completed",
+          completedBy: "trainer",
+          completedAt: nowIso,
+          dateCompleted: localToday
+        } : item);
+        return { ...prev, workouts: updated };
       });
 
       await dataService.saveWorkoutLog({
-        studentId: selectedStudent.uid,
+        studentId: targetSid,
         studentName: selectedStudent.fullName || selectedStudent.email,
         workoutId: w.id,
         workoutName: w.name,
+        dateCompleted: localToday,
         repsPerformed: trainerLogReps,
         setsCompleted: trainerLogSets,
         actualDuration: trainerLogDuration,
@@ -698,11 +754,12 @@ export const TrainerPortal = () => {
       });
 
       // Refresh student workouts and logs locally
-      const updatedWorkouts = await dataService.getStudentWorkouts(selectedStudent.uid);
+      const updatedWorkouts = await dataService.getStudentWorkouts(targetSid);
+      setStudentWorkouts(updatedWorkouts);
       setSelectedStudent(prev => prev ? { ...prev, workouts: updatedWorkouts } : null);
-      const logs = await dataService.getStudentWorkoutLogs(selectedStudent.uid);
+      const logs = await dataService.getStudentWorkoutLogs(targetSid);
       setSelectedStudentLogs(logs);
-      setStudents(prev => prev.map(s => s.uid === selectedStudent.uid ? { ...s, workouts: updatedWorkouts } : s));
+      setStudents(prev => prev.map(s => (s.uid === targetSid || s.id === targetSid) ? { ...s, workouts: updatedWorkouts } : s));
 
       setTrainerCompletionModalWorkout(null);
       showToast("Workout completed");
@@ -719,23 +776,24 @@ export const TrainerPortal = () => {
       loadPortalData();
 
       // Attach active onSnapshot listener for real-time syncing of new student sign-ups & edits
-      const unsubscribe = dataService.subscribeToStudents((updatedStudents) => {
+      const unsubscribe = dataService.subscribeToStudents(currentUser.uid, (updatedStudents) => {
         setStudents(updatedStudents);
         setSelectedStudent(prev => {
           if (!prev && updatedStudents.length > 0) return updatedStudents[0];
-          if (prev) {
-            const matched = updatedStudents.find(s => s.uid === prev.uid || s.email === prev.email);
-            return matched || prev;
+          if (prev && updatedStudents.length > 0) {
+            const matched = updatedStudents.find(s => (prev.uid && s.uid === prev.uid) || (prev.id && s.id === prev.id) || (prev.email && s.email === prev.email));
+            return matched ? { ...matched, workouts: prev.workouts || matched.workouts } : prev;
           }
           return prev;
         });
+        setLoading(false);
       });
 
       return () => {
         if (typeof unsubscribe === "function") unsubscribe();
       };
     }
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -785,7 +843,12 @@ export const TrainerPortal = () => {
     if (studentId && students.length > 0) {
       const matched = students.find(s => s.uid === studentId || s.id === studentId);
       if (matched) {
-        setSelectedStudent(matched);
+        setSelectedStudent(prev => {
+          if (prev && (prev.uid === studentId || prev.id === studentId)) {
+            return { ...matched, workouts: prev.workouts || matched.workouts };
+          }
+          return matched;
+        });
         setMobileShowDetail(true);
       }
     } else if (!studentId) {
@@ -793,28 +856,53 @@ export const TrainerPortal = () => {
     }
   }, [studentId, students]);
 
+  // Unified effect for loading student details & real-time workout subscription
   useEffect(() => {
     const sid = selectedStudent?.uid || selectedStudent?.id;
-    if (sid) {
-      const fetchStudentDetails = async () => {
-        try {
-          const [logs, feedback, workouts] = await Promise.all([
-            dataService.getStudentWorkoutLogs(sid),
-            dataService.getStudentWorkoutFeedback(sid),
-            dataService.getStudentWorkouts(sid)
-          ]);
-          setSelectedStudentLogs(logs);
-          setSelectedStudentFeedback(feedback);
-          setSelectedStudent(prev => prev ? { ...prev, workouts } : null);
-        } catch (err) {
-          console.error("Error loading student details:", err);
-        }
-      };
-      fetchStudentDetails();
-    } else {
+    if (!sid) {
+      setStudentWorkouts([]);
       setSelectedStudentLogs([]);
       setSelectedStudentFeedback([]);
+      return;
     }
+
+    // 1. Immediately provide cached workouts for instant 0ms display
+    const cachedWorkouts = dataService.getCachedStudentWorkouts ? dataService.getCachedStudentWorkouts(sid) : [];
+    if (Array.isArray(cachedWorkouts) && cachedWorkouts.length > 0) {
+      setStudentWorkouts(cachedWorkouts);
+    } else if (selectedStudent?.workouts && selectedStudent.workouts.length > 0) {
+      setStudentWorkouts(selectedStudent.workouts);
+    }
+
+    // 2. Load workout logs and feedback
+    Promise.all([
+      dataService.getStudentWorkoutLogs(sid),
+      dataService.getStudentWorkoutFeedback(sid)
+    ]).then(([logs, feedback]) => {
+      setSelectedStudentLogs(logs || []);
+      setSelectedStudentFeedback(feedback || []);
+    }).catch(err => {
+      console.error("Error loading student logs/feedback:", err);
+    });
+
+    // 3. Real-time subscription to selected student's workout updates
+    let unsubscribe = () => {};
+    if (dataService.subscribeToStudentWorkouts) {
+      unsubscribe = dataService.subscribeToStudentWorkouts(sid, (freshWorkouts) => {
+        if (Array.isArray(freshWorkouts)) {
+          setStudentWorkouts(freshWorkouts);
+          setSelectedStudent(prev => {
+            if (!prev || (prev.uid !== sid && prev.id !== sid)) return prev;
+            return { ...prev, workouts: freshWorkouts };
+          });
+          setStudents(prev => prev.map(s => (s.uid === sid || s.id === sid) ? { ...s, workouts: freshWorkouts } : s));
+        }
+      });
+    }
+
+    return () => {
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, [selectedStudent?.uid, selectedStudent?.id]);
 
   // Handle student search & select across all profile attributes, chapters, and condition tags
@@ -1129,7 +1217,7 @@ export const TrainerPortal = () => {
       return;
     }
 
-    setLoading(true);
+    setSavingEdit(true);
     try {
       const workoutsPayload = stagedWorkouts.map(w => ({
         name: w.name,
@@ -1196,9 +1284,9 @@ export const TrainerPortal = () => {
       setActiveTab("students");
     } catch (err) {
       console.error(err);
-      alert("Failed to assign staged workouts: " + err.message);
+      showToast("Failed to assign staged workouts: " + err.message);
     } finally {
-      setLoading(false);
+      setSavingEdit(false);
     }
   };
 
@@ -1252,7 +1340,7 @@ export const TrainerPortal = () => {
   };
 
   return (
-    <div className="container" style={{ padding: isInnerTab ? "8px 16px 24px 16px" : "24px 20px", fontFamily: "'Inter', system-ui, -apple-system, sans-serif" }}>
+    <div className="container trainer-main-wrapper" style={{ padding: isInnerTab ? "8px 18px 24px 18px" : "12px 18px 24px 18px", fontFamily: "'Inter', system-ui, -apple-system, sans-serif" }}>
       <style>{`
         @keyframes slideInRight {
           from { transform: translateX(40px); opacity: 0; }
@@ -1260,6 +1348,14 @@ export const TrainerPortal = () => {
         }
         .student-detail-animated {
           animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @media (max-width: 768px) {
+          .trainer-main-wrapper {
+            padding: 8px 18px 24px 18px !important;
+          }
+          .trainer-directory-card {
+            padding: 16px 18px !important;
+          }
         }
       `}</style>
 
@@ -1269,24 +1365,24 @@ export const TrainerPortal = () => {
           <button
             onClick={() => window.dispatchEvent(new CustomEvent("toggle-trainer-drawer"))}
             style={{
-              background: "var(--accent-light, #e2f1e7)",
-              border: "1.5px solid var(--primary-color, #1b4d3e)",
-              borderRadius: "50%",
+              background: "#ffffff",
+              border: "1.5px solid #bbf7d0",
+              borderRadius: "14px",
               width: "48px",
               height: "48px",
-              color: "var(--primary-color, #1b4d3e)",
+              color: "#16a34a",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
-              boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
+              boxShadow: "0 2px 6px rgba(0,0,0,0.03)",
               transition: "all 0.2s ease"
             }}
             aria-label="Open Navigation Drawer"
             title="Open Navigation Menu"
           >
-            <Menu size={22} strokeWidth={2.2} />
+            <Menu size={22} strokeWidth={2} />
           </button>
 
           <div>
@@ -1299,10 +1395,10 @@ export const TrainerPortal = () => {
               lineHeight: 1.15,
               whiteSpace: "nowrap" 
             }}>
-              Trainer Control Desk
+              Trainer Dashboard
             </h1>
             <p style={{ color: "var(--muted-text)", margin: "4px 0 0 0", fontSize: "0.88rem" }}>
-              Analyze biometric history logs, update presets, and assign sessions
+              Manage students and assign workout sessions.
             </p>
           </div>
         </div>
@@ -1313,9 +1409,22 @@ export const TrainerPortal = () => {
         <div>
           {/* MAIN SCREEN: Registered Students Directory List */}
           {!isDetailScreen && (
-            <div className="glass-card" style={{ padding: "24px" }}>
+            <div className="glass-card trainer-directory-card" style={{ padding: "16px 18px" }}>
               {/* Registered Students Heading */}
-              <div style={{ marginBottom: "12px" }}>
+              <div style={{ marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px" }}>
+                <div style={{
+                  width: "36px",
+                  height: "36px",
+                  borderRadius: "12px",
+                  background: "#dcfce7",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#16a34a",
+                  flexShrink: 0
+                }}>
+                  <Users size={18} />
+                </div>
                 <h3 style={{ fontSize: "1.35rem", fontWeight: 800, color: "#143e23", margin: 0, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", letterSpacing: "-0.3px" }}>
                   Registered Students ({filteredStudents.length})
                 </h3>
@@ -1336,28 +1445,18 @@ export const TrainerPortal = () => {
                 </div>
               </div>
 
-              {/* Filter & Reload Row: All Chapters (Left) and Reload (Right) */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", gap: "12px" }}>
+              {/* Chapter Filter Row */}
+              <div style={{ marginBottom: "16px" }}>
                 <select
                   value={chapterFilter}
                   onChange={(e) => setChapterFilter(e.target.value)}
                   className="form-input"
-                  style={{ width: "auto", minWidth: "150px", fontSize: "0.88rem", background: "white", cursor: "pointer", fontWeight: 600 }}
+                  style={{ width: "auto", minWidth: "140px", fontSize: "0.88rem", background: "white", cursor: "pointer", fontWeight: 600 }}
                 >
                   <option value="All">All Chapters</option>
                   <option value="Nedumangad">Nedumangad</option>
                   <option value="Mundela">Mundela</option>
                 </select>
-
-                <button
-                  onClick={handleManualRefresh}
-                  disabled={isRefreshing}
-                  className="btn-secondary"
-                  title="Reload student list"
-                  style={{ padding: "6px 14px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "6px", borderRadius: "8px", fontWeight: 600 }}
-                >
-                  <RotateCw size={14} className={isRefreshing ? "spin-animation" : ""} /> Reload
-                </button>
               </div>
 
               {/* Student Cards Grid */}
@@ -1366,7 +1465,7 @@ export const TrainerPortal = () => {
                   <p style={{ fontSize: "0.95rem", color: "var(--muted-text)", fontWeight: 600 }}>No students found.</p>
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "12px" }}>
                   {filteredStudents.map(student => {
                     const sid = student.uid || student.id;
                     const activeAssignedCount = (student.workouts || []).filter(w => !(w.completed || w.status === 'completed')).length;
@@ -1376,11 +1475,17 @@ export const TrainerPortal = () => {
                         key={sid}
                         onClick={() => {
                           setSelectedStudent(student);
+                          const cached = dataService.getCachedStudentWorkouts ? dataService.getCachedStudentWorkouts(sid) : [];
+                          if (Array.isArray(cached) && cached.length > 0) {
+                            setStudentWorkouts(cached);
+                          } else if (student.workouts && student.workouts.length > 0) {
+                            setStudentWorkouts(student.workouts);
+                          }
                           setMobileShowDetail(true);
                           navigate(`/trainer/students/${sid}`);
                         }}
                         style={{
-                          padding: "16px",
+                          padding: "14px 16px",
                           borderRadius: "14px",
                           border: "1.5px solid #e2e8f0",
                           background: "#ffffff",
@@ -1512,7 +1617,7 @@ export const TrainerPortal = () => {
               {/* Onboarding Stats & Indicated Conditions split layout */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }} className="mobile-stack-layout">
                 {/* Onboarding Stats */}
-                <div className="glass-card" style={{ padding: "20px" }}>
+                <div className="glass-card" style={{ padding: "20px 18px" }}>
                   <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><Activity size={18} /> Onboarding Stats</h3>
                   {selectedStudent.profile ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: "8.5px", fontSize: "0.88rem" }}>
@@ -1531,7 +1636,7 @@ export const TrainerPortal = () => {
                 </div>
 
                 {/* Indicated Conditions */}
-                <div className="glass-card" style={{ padding: "20px" }}>
+                <div className="glass-card" style={{ padding: "20px 18px" }}>
                   <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><HeartPulse size={18} /> Indicated Conditions</h3>
                   {selectedStudent.assessment ? (
                     <div>
@@ -1563,10 +1668,11 @@ export const TrainerPortal = () => {
 
               {/* Workout Statistics Section (Key/Value Compact Style) */}
               {(() => {
-                const todayStr = new Date().toISOString().split("T")[0];
-                const activeAssigned = (selectedStudent.workouts || []).filter(w => !(w.completed || w.status === "completed"));
-                const completedList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
-                const missedList = (selectedStudent.workouts || []).filter(w => !(w.completed || w.status === "completed") && (w.dueDate ? w.dueDate < todayStr : w.dateAssigned ? w.dateAssigned < todayStr : false));
+                const todayStr = getLocalTodayStr();
+                const currentWorkouts = studentWorkouts.length > 0 ? studentWorkouts : (selectedStudent.workouts || []);
+                const activeAssigned = currentWorkouts.filter(w => !(w.completed || w.status === "completed"));
+                const completedList = [...currentWorkouts.filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
+                const missedList = currentWorkouts.filter(w => !(w.completed || w.status === "completed") && (w.dueDate ? w.dueDate < todayStr : w.dateAssigned ? w.dateAssigned < todayStr : false));
 
                 const assignedCount = activeAssigned.length;
                 const completedCount = completedList.length;
@@ -1588,7 +1694,7 @@ export const TrainerPortal = () => {
                   : (selectedStudent.profile?.happinessScore || selectedStudent.happinessScore || (completedCount > 0 ? Math.min(100, Math.round(70 + (completedCount * 3))) : 75));
 
                 return (
-                  <div className="glass-card" style={{ padding: "20px" }}>
+                  <div className="glass-card" style={{ padding: "20px 18px" }}>
                     <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><Activity size={18} /> Workout Statistics</h3>
                     <div style={{ display: "flex", flexDirection: "column", gap: "8.5px", fontSize: "0.88rem" }}>
                       <div style={statRow}><span>Assigned</span><strong style={{ color: "#143e23" }}>{assignedCount}</strong></div>
@@ -1609,10 +1715,11 @@ export const TrainerPortal = () => {
               })()}
 
               {/* Assigned Workouts */}
-              <div className="glass-card" style={{ padding: "20px" }}>
-                <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><Dumbbell size={18} /> Assigned Workouts</h3>
+              <div className="glass-card" style={{ padding: "20px 18px" }}>
+                <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}>Assigned Workouts</h3>
                 {(() => {
-                  const activeAssigned = (selectedStudent.workouts || []).filter(w => !(w.completed || w.status === "completed"));
+                  const currentWorkouts = studentWorkouts.length > 0 ? studentWorkouts : (selectedStudent.workouts || []);
+                  const activeAssigned = currentWorkouts.filter(w => !(w.completed || w.status === "completed"));
                   if (activeAssigned.length === 0) {
                     return <p style={{ fontSize: "0.88rem", color: "var(--muted-text)" }}>No active assigned workouts.</p>;
                   }
@@ -1667,17 +1774,18 @@ export const TrainerPortal = () => {
                 })()}
               </div>
 
-              {/* Completed Workouts */}
-              <div className="glass-card" style={{ padding: "20px" }}>
-                <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}><CheckCircle2 size={18} /> Completed Workouts</h3>
+              {/* Completed Workouts & History */}
+              <div className="glass-card" style={{ padding: "20px 18px" }}>
+                <h3 style={{ ...miniSecTitle, marginBottom: "14px" }}>Completed Workouts & History</h3>
                 {(() => {
-                  const rawList = [...(selectedStudent.workouts || []).filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
+                  const currentWorkouts = studentWorkouts.length > 0 ? studentWorkouts : (selectedStudent.workouts || []);
+                  const rawList = [...currentWorkouts.filter(w => w.completed || w.status === "completed"), ...(selectedStudentLogs || [])];
                   
-                  const todayStr = new Date().toISOString().split("T")[0];
+                  const todayStr = getLocalTodayStr();
 
                   const getCompletionDateStr = (w) => {
-                    const raw = w.completedAt || w.dateCompleted || w.timestamp || w.dateAssigned || w.startDate;
-                    if (!raw) return todayStr;
+                    const raw = w.dateCompleted || w.completedAt || w.timestamp;
+                    if (!raw) return "";
                     
                     if (typeof raw === "string") {
                       const s = raw.trim();
@@ -1693,51 +1801,44 @@ export const TrainerPortal = () => {
                           return `${y}-${m}-${d}`;
                         }
                       }
-                      if (s.includes("-")) {
-                        return s.split("T")[0];
+                      const d = new Date(s);
+                      if (!isNaN(d.getTime())) {
+                        return getLocalTodayStr(d);
+                      }
+                      if (s.includes("-") && s.length === 10) {
+                        return s;
                       }
                     }
 
                     const d = new Date(raw?.toDate ? raw.toDate() : raw);
                     if (!isNaN(d.getTime())) {
-                      return d.toISOString().split("T")[0];
+                      return getLocalTodayStr(d);
                     }
                     
-                    return todayStr;
+                    return "";
                   };
 
                   // Deduplicate items by underlying workout ID or name + completion date
                   const seenMap = new Map();
                   rawList.forEach(w => {
                     const workoutIdKey = w.workoutId || (w.id && !String(w.id).startsWith("log_") ? w.id : null);
-                    const dateStr = getCompletionDateStr(w);
+                    const dateStr = getCompletionDateStr(w) || (w.completed || w.status === "completed" ? todayStr : "");
+                    if (!dateStr) return;
                     const nameKey = (w.name || w.workoutName || "Workout").toLowerCase().trim();
                     
                     const key = workoutIdKey ? `${workoutIdKey}_${dateStr}` : `${nameKey}_${dateStr}`;
                     
                     if (!seenMap.has(key)) {
-                      seenMap.set(key, w);
+                      seenMap.set(key, { ...w, resolvedDate: dateStr });
                     } else {
                       const existing = seenMap.get(key);
-                      const existingDate = existing.dateCompleted || existing.completedAt;
-                      const newDate = w.dateCompleted || w.completedAt;
-                      if (newDate && newDate !== "Done" && (!existingDate || existingDate === "Done")) {
-                        seenMap.set(key, { ...existing, ...w });
-                      }
+                      seenMap.set(key, { ...existing, ...w, resolvedDate: dateStr });
                     }
                   });
                   const uniqueCompleted = Array.from(seenMap.values());
 
-                  if (uniqueCompleted.length === 0) {
-                    return <p style={{ fontSize: "0.88rem", color: "var(--muted-text)" }}>No completed workouts recorded.</p>;
-                  }
-
-                  const isCompletedToday = (w) => {
-                    return getCompletionDateStr(w) === todayStr;
-                  };
-
-                  const todayList = uniqueCompleted.filter(isCompletedToday);
-                  const historyList = uniqueCompleted.filter(w => !isCompletedToday(w));
+                  const todayList = uniqueCompleted.filter(w => w.resolvedDate === todayStr);
+                  const historyList = uniqueCompleted.filter(w => w.resolvedDate !== todayStr);
 
                   const renderCard = (w, idx) => {
                     const totalReps = w.repsPerformed || w.items?.reduce((acc, i) => acc + (parseInt(i.repetitions) || 0), 0) || 10;
@@ -1745,20 +1846,37 @@ export const TrainerPortal = () => {
                     const totalDuration = w.actualDuration || w.items?.reduce((acc, i) => acc + (parseInt(i.duration) || 0), 0) || 15;
                     const difficulty = w.perceivedDifficulty || w.feedback?.difficulty || w.difficulty || 3;
                     const completedBy = w.completedBy === "trainer" || w.notes?.includes("trainer") ? "Trainer" : "Student";
+                    const displayDate = w.resolvedDate || todayStr;
 
                     return (
                       <div key={w.id || idx} style={{ ...assignSummaryCard, borderLeft: "4px solid #2E7D32" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
-                          <div>
-                            <strong style={{ color: "#1B5E20", fontSize: "1rem" }}>{w.name || w.workoutName}</strong>
-                            <div style={{ fontSize: "0.78rem", color: "var(--muted-text)", display: "flex", gap: "10px", marginTop: "2px" }}>
-                              <span>Completed: {w.dateCompleted || (w.timestamp ? new Date(w.timestamp).toLocaleDateString() : 'Done')}</span>
-                              <span>Completed By: <strong>{completedBy}</strong></span>
+                        <div>
+                          <strong style={{ color: "#1B5E20", fontSize: "1.02rem", display: "block" }}>{w.name || w.workoutName}</strong>
+                          
+                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginTop: "8px", fontSize: "0.82rem" }}>
+                            <div>
+                              <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--muted-text)", fontWeight: 600 }}>
+                                <span>📅</span>
+                                <span>Completion Date:</span>
+                              </div>
+                              <div style={{ paddingLeft: "22px", fontWeight: 700, color: "#1e293b", marginTop: "2px" }}>
+                                {displayDate}
+                              </div>
+                            </div>
+
+                            <div>
+                              <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--muted-text)", fontWeight: 600 }}>
+                                <span>👤</span>
+                                <span>Completed By:</span>
+                              </div>
+                              <div style={{ paddingLeft: "22px", fontWeight: 700, color: "#1e293b", marginTop: "2px" }}>
+                                {completedBy}
+                              </div>
                             </div>
                           </div>
                         </div>
 
-                        <div style={{ marginTop: "10px", fontSize: "0.82rem", color: "#475569", display: "flex", gap: "14px", flexWrap: "wrap", background: "#f0fdf4", padding: "8px 12px", borderRadius: "6px", border: "1px solid #dcfce7" }}>
+                        <div style={{ marginTop: "12px", fontSize: "0.82rem", color: "#475569", display: "flex", gap: "14px", flexWrap: "wrap", background: "#f0fdf4", padding: "8px 12px", borderRadius: "6px", border: "1px solid #dcfce7" }}>
                           <span>Reps: <strong>{totalReps}</strong></span>
                           <span>Sets: <strong>{totalSets}</strong></span>
                           <span>Duration: <strong>{totalDuration}m</strong></span>
@@ -1769,21 +1887,34 @@ export const TrainerPortal = () => {
                   };
 
                   return (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                       {/* Today's Completed Section */}
-                      {todayList.map((w, idx) => renderCard(w, `today-${idx}`))}
+                      <div>
+                        <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#15803d", margin: "0 0 10px 0" }}>
+                          Today's Completed Workouts
+                        </h4>
+                        {todayList.length > 0 ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                            {todayList.map((w, idx) => renderCard(w, `today-${idx}`))}
+                          </div>
+                        ) : (
+                          <p style={{ fontSize: "0.88rem", color: "var(--muted-text)", margin: 0 }}>No workouts completed today.</p>
+                        )}
+                      </div>
 
-                      {/* History Section Heading & List */}
-                      {historyList.length > 0 && (
-                        <div style={{ marginTop: todayList.length > 0 ? "8px" : "0" }}>
-                          <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#143e23", margin: "12px 0 10px 0", borderTop: todayList.length > 0 ? "1px solid #eef2ec" : "none", paddingTop: todayList.length > 0 ? "12px" : "0" }}>
-                            History
-                          </h4>
+                      {/* Permanent History Log */}
+                      <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "16px", marginTop: "8px" }}>
+                        <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#143e23", margin: "0 0 10px 0" }}>
+                          Past Workout History
+                        </h4>
+                        {historyList.length > 0 ? (
                           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                             {historyList.map((w, idx) => renderCard(w, `hist-${idx}`))}
                           </div>
-                        </div>
-                      )}
+                        ) : (
+                          <p style={{ fontSize: "0.88rem", color: "var(--muted-text)", margin: 0 }}>No past workout history logged yet.</p>
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
@@ -1809,88 +1940,333 @@ export const TrainerPortal = () => {
 
       {/* TAB 2: Attendance & Calendar */}
       {activeTab === "attendance" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "840px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
-          <BackButton onClick={handleBackToStudents} />
-          <div className="glass-card" style={{ padding: "20px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1.5px solid #e2e8f0", paddingBottom: "16px", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
-              <div>
-                <h2 style={{ fontSize: "1.45rem", color: "#143e23", margin: 0, fontWeight: 800, fontFamily: "'Outfit', 'Inter', system-ui, sans-serif" }}>
-                  Student Attendance
-                </h2>
-                <p style={{ margin: "4px 0 0 0", fontSize: "0.88rem", color: "var(--muted-text)" }}>
-                  Monitor student daily routine participation, completion status, and missed workouts.
-                </p>
-              </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxWidth: "840px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+          
+          {/* 1. BACK BUTTON */}
+          <BackButton onClick={handleBackToStudents} style={{ margin: "0 0 2px 0" }} />
 
-              {/* Student selector dropdown */}
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0, flexWrap: "wrap" }}>
-                <label style={{ fontSize: "0.80rem", fontWeight: 700, color: "#143e23", whiteSpace: "nowrap" }}>Student:</label>
-                <select
-                  value={selectedStudent?.uid || ""}
-                  onChange={(e) => {
-                    const matched = students.find(s => s.uid === e.target.value);
-                    if (matched) setSelectedStudent(matched);
-                  }}
-                  className="form-input"
-                  style={{
-                    width: "auto",
-                    maxWidth: "210px",
-                    padding: "4px 8px",
-                    fontSize: "0.80rem",
-                    fontWeight: 600,
-                    background: "#ffffff",
-                    height: "32px",
-                    borderRadius: "8px",
-                    border: "1px solid #cbd5e1"
-                  }}
-                >
-                  {students.map(s => (
-                    <option key={s.uid} value={s.uid}>
-                      {s.fullName || s.email} ({s.chapter || 'Nedumangad'})
-                    </option>
-                  ))}
-                </select>
+          {/* 2. HEADING & SUBTITLE */}
+          <div style={{ marginBottom: "0px" }}>
+            <h1
+              style={{
+                fontSize: "1.65rem",
+                margin: 0,
+                fontFamily: "'Playfair Display', 'Outfit', serif",
+                fontWeight: 700,
+                color: "#0a3d25",
+                lineHeight: 1.15
+              }}
+            >
+              Student Attendance
+            </h1>
+            <p style={{ color: "#64748b", margin: "2px 0 0 0", fontSize: "0.82rem", lineHeight: 1.3 }}>
+              Monitor student daily routine participation, completion status, and missed workouts.
+            </p>
+          </div>
+
+          {/* 3. SELECT STUDENT CARD */}
+          <div
+            style={{
+              background: "#ffffff",
+              borderRadius: "14px",
+              padding: "10px 12px",
+              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.02)",
+              border: "1px solid #edf2ee",
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px"
+            }}
+          >
+            <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "#64748b" }}>
+              Select Student
+            </span>
+
+            <div style={{ position: "relative", width: "100%" }}>
+              <select
+                value={selectedStudent?.uid || selectedStudent?.id || ""}
+                onChange={(e) => {
+                  const matched = students.find(s => (s.uid || s.id) === e.target.value);
+                  if (matched) setSelectedStudent(matched);
+                }}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  opacity: 0,
+                  cursor: "pointer",
+                  zIndex: 2
+                }}
+              >
+                {students.map(s => (
+                  <option key={s.uid || s.id} value={s.uid || s.id}>
+                    {s.fullName || s.name || s.email} ({s.chapter || s.profile?.chapter || 'Nedumangad'})
+                  </option>
+                ))}
+              </select>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "12px",
+                  padding: "6px 10px",
+                  pointerEvents: "none"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <div
+                    style={{
+                      width: "30px",
+                      height: "30px",
+                      borderRadius: "50%",
+                      background: "#e8f8ee",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      overflow: "hidden",
+                      flexShrink: 0
+                    }}
+                  >
+                    {selectedStudent?.avatar ? (
+                      <img src={selectedStudent.avatar} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      <User size={16} style={{ color: "#0a3d25" }} />
+                    )}
+                  </div>
+
+                  <span style={{ fontSize: "0.86rem", fontWeight: 700, color: "#0f172a" }}>
+                    {selectedStudent
+                      ? `${selectedStudent.fullName || selectedStudent.name || selectedStudent.email} (${selectedStudent.chapter || selectedStudent.profile?.chapter || 'Nedumangad'})`
+                      : "Select Student..."}
+                  </span>
+                </div>
+
+                <ChevronDown size={16} style={{ color: "#64748b" }} />
               </div>
             </div>
+          </div>
 
-            {selectedStudent ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-                {/* Compact Student Summary Card */}
-                {(() => {
-                  const studentWorkouts = selectedStudent.workouts || [];
-                  const totalAssigned = studentWorkouts.length;
-                  const totalCompleted = studentWorkouts.filter(w => w.completed || w.status === "completed").length;
-                  const todayStr = new Date().toISOString().split("T")[0];
-                  const totalMissed = studentWorkouts.filter(w => (!w.completed && w.status !== "completed") && (w.dueDate ? w.dueDate < todayStr : false)).length;
-                  const completionPct = totalAssigned ? Math.min(100, Math.round((totalCompleted / totalAssigned) * 100)) : 0;
-                  return (
-                    <div style={{ background: "#f8faf9", padding: "10px 16px", borderRadius: "12px", border: "1.5px solid #e2e8f0", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                      <strong style={{ fontSize: "1rem", color: "#143e23", fontWeight: 700 }}>{selectedStudent.fullName}</strong>
-                      <div style={{ display: "flex", gap: "14px", alignItems: "center", flexWrap: "wrap", fontSize: "0.84rem" }}>
-                        <span>Assigned: <strong style={{ color: "#143e23" }}>{totalAssigned}</strong></span>
-                        <span>Completed: <strong style={{ color: "#2E7D32" }}>{totalCompleted}</strong></span>
-                        <span>Missed: <strong style={{ color: "#C62828" }}>{totalMissed}</strong></span>
-                        <span style={{ background: "#dcfce7", color: "#15803d", padding: "2px 10px", borderRadius: "10px", fontWeight: 700, fontSize: "0.82rem" }}>
-                          {completionPct}% Completion
+          {selectedStudent ? (
+            <>
+              {/* 4. THREE SUMMARY CARDS & 5. OVERALL COMPLETION CARD */}
+              {(() => {
+                const studentWorkouts = selectedStudent.workouts || [];
+                const totalAssigned = studentWorkouts.length;
+                const totalCompleted = studentWorkouts.filter(w => w.completed || w.status === "completed").length;
+                const todayStr = new Date().toISOString().split("T")[0];
+                const totalMissed = studentWorkouts.filter(w => (!w.completed && w.status !== "completed") && (w.dueDate ? w.dueDate < todayStr : false)).length;
+                const completionPct = totalAssigned ? Math.min(100, Math.round((totalCompleted / totalAssigned) * 100)) : 0;
+
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%", boxSizing: "border-box" }}>
+                    {/* 3 Summary Stat Cards */}
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "12px", width: "100%", boxSizing: "border-box" }}>
+                      {/* Card 1: Assigned */}
+                      <div
+                        style={{
+                          background: "#eff6ff",
+                          borderRadius: "12px",
+                          padding: "8px 8px",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "center",
+                          gap: "3px",
+                          border: "1px solid #dbeafe",
+                          minWidth: 0,
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <div
+                            style={{
+                              width: "28px",
+                              height: "28px",
+                              borderRadius: "50%",
+                              background: "#93c5fd",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0
+                            }}
+                          >
+                            <Calendar size={15} style={{ color: "#ffffff" }} />
+                          </div>
+                          <span style={{ fontSize: "1.15rem", fontWeight: 800, color: "#1e40af", lineHeight: 1 }}>
+                            {totalAssigned}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#3b82f6", marginTop: "1px", lineHeight: 1.1, whiteSpace: "normal" }}>
+                          Assigned
+                        </span>
+                      </div>
+
+                      {/* Card 2: Completed */}
+                      <div
+                        style={{
+                          background: "#eaf8ef",
+                          borderRadius: "12px",
+                          padding: "8px 8px",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "center",
+                          gap: "3px",
+                          border: "1px solid #dcfce7",
+                          minWidth: 0,
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <div
+                            style={{
+                              width: "28px",
+                              height: "28px",
+                              borderRadius: "50%",
+                              background: "#4ade80",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0
+                            }}
+                          >
+                            <CheckCircle2 size={16} style={{ color: "#ffffff" }} />
+                          </div>
+                          <span style={{ fontSize: "1.15rem", fontWeight: 800, color: "#15803d", lineHeight: 1 }}>
+                            {totalCompleted}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#16a34a", marginTop: "1px", lineHeight: 1.1, whiteSpace: "normal" }}>
+                          Completed
+                        </span>
+                      </div>
+
+                      {/* Card 3: Missed */}
+                      <div
+                        style={{
+                          background: "#fdedee",
+                          borderRadius: "12px",
+                          padding: "8px 8px",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "center",
+                          gap: "3px",
+                          border: "1px solid #fee2e2",
+                          minWidth: 0,
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <div
+                            style={{
+                              width: "28px",
+                              height: "28px",
+                              borderRadius: "50%",
+                              background: "#f87171",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0
+                            }}
+                          >
+                            <XCircle size={16} style={{ color: "#ffffff" }} />
+                          </div>
+                          <span style={{ fontSize: "1.15rem", fontWeight: 800, color: "#991b1b", lineHeight: 1 }}>
+                            {totalMissed}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: "0.72rem", fontWeight: 700, color: "#dc2626", marginTop: "1px", lineHeight: 1.1, whiteSpace: "normal" }}>
+                          Missed
                         </span>
                       </div>
                     </div>
-                  );
-                })()}
 
-                {/* Reused CalendarTab Component */}
-                <CalendarTab 
-                  workouts={selectedStudent.workouts || []} 
-                  history={selectedStudent.history || []} 
-                  profile={selectedStudent.profile || {}} 
-                />
-              </div>
-            ) : (
-              <p style={{ textAlign: "center", padding: "40px", color: "var(--muted-text)" }}>
-                Please select a student from the directory to view attendance history.
-              </p>
-            )}
-          </div>
+                    {/* Overall Completion Card */}
+                    <div
+                      style={{
+                        background: "#ffffff",
+                        borderRadius: "14px",
+                        padding: "8px 12px",
+                        border: "1px solid #edf2ee",
+                        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.02)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "12px",
+                        width: "100%",
+                        boxSizing: "border-box"
+                      }}
+                    >
+                      {/* Left Donut Ring SVG */}
+                      <div style={{ position: "relative", width: "48px", height: "48px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <svg width="48" height="48" viewBox="0 0 50 50">
+                          <circle
+                            cx="25"
+                            cy="25"
+                            r="20"
+                            stroke="#e2e8f0"
+                            strokeWidth="5"
+                            fill="none"
+                          />
+                          <circle
+                            cx="25"
+                            cy="25"
+                            r="20"
+                            stroke="#0a3d25"
+                            strokeWidth="5"
+                            fill="none"
+                            strokeDasharray={2 * Math.PI * 20}
+                            strokeDashoffset={2 * Math.PI * 20 * (1 - completionPct / 100)}
+                            strokeLinecap="round"
+                            transform="rotate(-90 25 25)"
+                            style={{ transition: "stroke-dashoffset 0.4s ease" }}
+                          />
+                        </svg>
+                        <span style={{ position: "absolute", fontSize: "0.82rem", fontWeight: 800, color: "#0f172a" }}>
+                          {completionPct}%
+                        </span>
+                      </div>
+
+                      {/* Right Details & Progress Bar */}
+                      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" }}>
+                        <h3 style={{ fontSize: "0.9rem", fontWeight: 700, color: "#0f172a", margin: 0, fontFamily: "'Inter', sans-serif" }}>
+                          Overall Completion
+                        </h3>
+                        <p style={{ fontSize: "0.76rem", color: "#64748b", margin: 0 }}>
+                          {totalCompleted} of {totalAssigned} sessions completed
+                        </p>
+
+                        <div style={{ width: "100%", height: "5px", borderRadius: "3px", background: "#e2e8f0", marginTop: "2px", overflow: "hidden" }}>
+                          <div
+                            style={{
+                              height: "100%",
+                              width: `${completionPct}%`,
+                              background: "#0a3d25",
+                              borderRadius: "3px",
+                              transition: "width 0.4s ease"
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 6. ROUTINE CALENDAR & DAILY WORKOUT HISTORY */}
+              <CalendarTab
+                workouts={selectedStudent.workouts || []}
+                history={selectedStudent.history || []}
+                profile={selectedStudent.profile || {}}
+              />
+            </>
+          ) : (
+            <p style={{ textAlign: "center", padding: "40px", color: "var(--muted-text)" }}>
+              Please select a student from the directory to view attendance history.
+            </p>
+          )}
         </div>
       )}
 
@@ -1909,7 +2285,7 @@ export const TrainerPortal = () => {
             style={{
               background: "#ffffff",
               borderRadius: "20px",
-              padding: "24px 20px",
+              padding: "20px 18px",
               boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
               display: "flex",
               flexDirection: "column",
@@ -2148,7 +2524,7 @@ export const TrainerPortal = () => {
             style={{
               background: "#ffffff",
               borderRadius: "20px",
-              padding: "24px 20px",
+              padding: "20px 18px",
               boxShadow: "0 4px 20px rgba(0, 0, 0, 0.03)",
               display: "flex",
               flexDirection: "column",
@@ -2449,7 +2825,7 @@ export const TrainerPortal = () => {
           </div>
           
           {/* Filters shelf */}
-          <div className="glass-card" style={{ padding: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+          <div className="glass-card" style={{ padding: "20px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
             <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", flex: 1 }}>
               <div style={{ relative: true, width: "260px" }}>
                 <input
@@ -2520,7 +2896,7 @@ export const TrainerPortal = () => {
                   <div 
                     onClick={() => setExpandedCategories(prev => ({ ...prev, [cat]: !isExpanded }))}
                     style={{ 
-                      padding: "18px 24px", 
+                      padding: "16px 18px", 
                       background: "var(--accent-light)", 
                       cursor: "pointer", 
                       display: "flex", 
@@ -2537,13 +2913,13 @@ export const TrainerPortal = () => {
                   </div>
 
                   {isExpanded && (
-                    <div style={{ padding: "20px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "20px" }}>
+                    <div style={{ padding: "18px", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "14px" }}>
                       {catExs.length === 0 ? (
                         <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", fontStyle: "italic" }}>No matching workouts in this category.</p>
                       ) : (
                         catExs.map(ex => (
                           <div key={ex.id} className="premium-card" style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--white)", border: "1.5px solid var(--border-color)", borderRadius: "12px", overflow: "hidden" }}>
-                            <div style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px", flex: 1 }}>
+                            <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "10px", flex: 1 }}>
                               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                 <h4 style={{ color: "var(--primary-hover)", fontSize: "1.05rem", margin: 0 }}>{ex.name}</h4>
                                 <span style={tagCategoryStyle}>{ex.difficulty}</span>
@@ -2606,7 +2982,7 @@ export const TrainerPortal = () => {
             )}
           </div>
 
-          <form onSubmit={handleAddWorkoutToStage} className="glass-card" style={{ padding: "30px", display: "flex", flexDirection: "column", gap: "20px" }}>
+          <form onSubmit={handleAddWorkoutToStage} className="glass-card" style={{ padding: "24px 18px", display: "flex", flexDirection: "column", gap: "20px" }}>
             <h2 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10.5px", margin: 0 }}>Create & Assign Workout Schedule</h2>
             
             <div style={{ display: "grid", gridTemplateColumns: "1.1fr 1fr", gap: "24px" }} className="mobile-stack-layout">
@@ -2791,7 +3167,7 @@ export const TrainerPortal = () => {
             </div>
 
             {/* Right form selectors library */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "15px", background: "rgba(0,0,0,0.015)", padding: "20px", border: "1.5px solid var(--border-color)", borderRadius: "10px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "15px", background: "rgba(0,0,0,0.015)", padding: "18px 18px", border: "1.5px solid var(--border-color)", borderRadius: "10px" }}>
               <h3 style={{ fontSize: "1rem", color: "var(--primary-hover)", margin: 0, fontWeight: 700 }}>
                 Workout Target Configuration
               </h3>
@@ -2936,7 +3312,7 @@ export const TrainerPortal = () => {
         </form>
 
         {/* Staging Cart List */}
-        <div className="glass-card" style={{ padding: "30px", border: "1.5px dashed var(--primary-color)", background: "rgba(0,0,0,0.005)" }}>
+        <div className="glass-card" style={{ padding: "24px 18px", border: "1.5px dashed var(--primary-color)", background: "rgba(0,0,0,0.005)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "12px", marginBottom: "20px" }}>
             <div>
               <h3 style={{ fontSize: "1.25rem", margin: 0, color: "var(--primary-hover)" }}>Staged Workouts ({stagedWorkouts.length})</h3>

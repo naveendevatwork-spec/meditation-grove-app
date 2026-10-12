@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from "firebase/app";
-import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
+import { getAuth, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } from "firebase/auth";
 import { initializeFirestore, getFirestore, persistentLocalCache } from "firebase/firestore";
 
 // Firebase Config initialized from Vite environment variables
@@ -33,7 +33,8 @@ if (isFirebaseConfigured) {
     auth = getAuth(app);
 
     try {
-      setPersistence(auth, browserLocalPersistence).catch(() => {});
+      const activePersistence = indexedDBLocalPersistence || browserLocalPersistence;
+      setPersistence(auth, activePersistence).catch(() => {});
     } catch (e) {
       console.warn("Auth persistence error:", e);
     }

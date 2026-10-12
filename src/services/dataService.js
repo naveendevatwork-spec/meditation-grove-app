@@ -25,6 +25,22 @@ import {
 } from "firebase/firestore";
 import { DEFAULT_EXERCISES } from "../db/exercises";
 
+// Helper to get reliable YYYY-MM-DD in local timezone
+export const getLocalTodayStr = (d = new Date()) => {
+  const dateObj = typeof d === 'string' || typeof d === 'number' ? new Date(d) : (d?.toDate ? d.toDate() : d);
+  if (!dateObj || isNaN(dateObj.getTime())) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const day = String(dateObj.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 // Fallback Local DB initializer with Fresh Test Credentials
 const initLocalDb = () => {
   if (!localStorage.getItem("mg_users")) {
@@ -273,12 +289,19 @@ export const dataService = {
   },
 
   // Trainer Directory Delegation
+  getCachedStudents(trainerId = null) {
+    return trainerService.getCachedStudents(trainerId);
+  },
+
   async getAllStudents(forceServer = false) {
     return trainerService.getStudentsForTrainer(null, forceServer);
   },
 
-  subscribeToStudents(callback) {
-    return trainerService.subscribeToStudents(null, callback);
+  subscribeToStudents(trainerId, callback) {
+    if (typeof trainerId === "function") {
+      return trainerService.subscribeToStudents(null, trainerId);
+    }
+    return trainerService.subscribeToStudents(trainerId, callback);
   },
 
   async addStudentByEmail(email, trainerId) {
@@ -290,53 +313,36 @@ export const dataService = {
   },
 
   // Workout Systems
-  async getStudentWorkouts(studentId) {
+  async getStudentWorkouts(studentId, forceServer = false) {
     let remoteWorkouts = [];
     if (isFirebaseConfigured) {
       try {
         const q = query(collection(db, "workouts"), where("studentId", "==", studentId));
-        const querySnapshot = await getDocs(q);
+        const querySnapshot = forceServer 
+          ? await getDocsFromServer(q).catch(() => getDocs(q))
+          : await getDocs(q);
         remoteWorkouts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       } catch (err) {
         console.warn("Firestore getDocs /workouts warning:", err);
       }
     }
 
-    const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]").filter(w => w.studentId === studentId);
+    const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]").filter(w => w && w.studentId === studentId);
     
-    // Self-healing merge of remote and local workouts (Remote Firestore documents take precedence)
+    // Merge remote and local workouts by unique workout ID
     const mergedMap = new Map();
     
     // 1. Load local workouts first
     localWorkouts.forEach(w => {
-      if (!w) return;
-      const key = w.id || `${w.studentId}_${w.name}_${w.dateAssigned || w.createdAt}`;
-      mergedMap.set(key, w);
+      if (!w || !w.id) return;
+      mergedMap.set(w.id, w);
     });
 
     // 2. Overlay remote Firestore workouts (source of truth)
     remoteWorkouts.forEach(rw => {
-      if (!rw) return;
-      const matchKey = `${rw.studentId}_${rw.name}_${rw.dateAssigned || rw.createdAt}`;
-      let targetKey = rw.id;
-
-      // Deduplicate if a local record has the same name and dateAssigned
-      if (!mergedMap.has(rw.id)) {
-        for (const [k, v] of mergedMap.entries()) {
-          const vMatchKey = `${v.studentId}_${v.name}_${v.dateAssigned || v.createdAt}`;
-          if (k === rw.id || vMatchKey === matchKey) {
-            targetKey = k;
-            break;
-          }
-        }
-      }
-
-      const existing = mergedMap.get(targetKey) || {};
-      const merged = { ...existing, ...rw, id: rw.id };
-      if (targetKey !== rw.id) {
-        mergedMap.delete(targetKey);
-      }
-      mergedMap.set(rw.id, merged);
+      if (!rw || !rw.id) return;
+      const existing = mergedMap.get(rw.id) || {};
+      mergedMap.set(rw.id, { ...existing, ...rw, id: rw.id });
     });
 
     const result = Array.from(mergedMap.values());
@@ -344,12 +350,84 @@ export const dataService = {
     // Sync back merged results to localStorage cache so offline cache stays updated
     try {
       const allLocal = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
-      const otherWorkouts = allLocal.filter(w => w.studentId !== studentId);
+      const otherWorkouts = allLocal.filter(w => w && w.studentId !== studentId);
       localStorage.setItem("mg_workouts", JSON.stringify([...otherWorkouts, ...result]));
       localStorage.setItem(`mg_workouts_${studentId}`, JSON.stringify(result));
     } catch (e) {}
 
     return result;
+  },
+
+  getCachedStudentWorkouts(studentId) {
+    if (!studentId) return [];
+    try {
+      const specific = localStorage.getItem(`mg_workouts_${studentId}`);
+      if (specific) {
+        const parsed = JSON.parse(specific);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      const all = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+      return all.filter(w => w && (w.studentId === studentId));
+    } catch (e) {
+      return [];
+    }
+  },
+
+  // Real-time listener for student workouts across devices
+  subscribeToStudentWorkouts(studentId, callback) {
+    if (!studentId || typeof callback !== "function") return () => {};
+
+    // 1. Deliver local cache for 0ms instant display
+    try {
+      const cached = this.getCachedStudentWorkouts(studentId);
+      if (Array.isArray(cached) && cached.length > 0) {
+        callback(cached);
+      }
+    } catch (e) {}
+
+    // 2. Perform initial background fetch
+    this.getStudentWorkouts(studentId)
+      .then(workouts => {
+        if (Array.isArray(workouts) && workouts.length > 0) {
+          callback(workouts);
+        }
+      })
+      .catch(() => {});
+
+    if (!isFirebaseConfigured || !db) return () => {};
+
+    // 3. Attach real-time listener on /workouts collection for studentId
+    try {
+      const q = query(collection(db, "workouts"), where("studentId", "==", studentId));
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          const freshWorkouts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          // Merge with local storage cache so offline or newly updated workouts are preserved
+          const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]").filter(w => w && w.studentId === studentId);
+          const mergedMap = new Map();
+          localWorkouts.forEach(w => { if (w && w.id) mergedMap.set(w.id, w); });
+          freshWorkouts.forEach(rw => { if (rw && rw.id) mergedMap.set(rw.id, { ...(mergedMap.get(rw.id) || {}), ...rw, id: rw.id }); });
+          const result = Array.from(mergedMap.values());
+
+          try {
+            localStorage.setItem(`mg_workouts_${studentId}`, JSON.stringify(result));
+            const allLocal = JSON.parse(localStorage.getItem("mg_workouts") || "[]");
+            const others = allLocal.filter(w => w && w.studentId !== studentId);
+            localStorage.setItem("mg_workouts", JSON.stringify([...others, ...result]));
+          } catch (e) {}
+
+          callback(result);
+        },
+        (err) => {
+          console.warn("Student workouts onSnapshot warning:", err?.message || err);
+        }
+      );
+      return unsubscribe;
+    } catch (err) {
+      console.warn("Failed to subscribe to student workouts:", err);
+      return () => {};
+    }
   },
 
   async assignWorkout(studentId, workoutName, description, exercisesList, metadata = {}, trainerId = null) {
@@ -460,13 +538,19 @@ export const dataService = {
 
     const percent = items.length > 0 ? Math.min(100, Math.round((completedCount / items.length) * 100)) : 100;
 
+    const nowIso = new Date().toISOString();
+    const todayStr = getLocalTodayStr();
+
     updates = {
       items: updatedItems,
       completed: true,
       status: "completed",
       skipped: false,
       completionPercentage: percent > 0 ? percent : 100,
-      completedAt: new Date().toISOString()
+      completedAt: nowIso,
+      dateCompleted: todayStr,
+      completedBy: overallFeedback?.completedBy || workout?.completedBy || "student",
+      updatedAt: nowIso
     };
 
     if (overallFeedback) {
@@ -636,8 +720,11 @@ export const dataService = {
   },
 
   // Active Real-Time Listener for Students Directory
-  subscribeToStudents(callback) {
-    return trainerService.subscribeToStudents(callback);
+  subscribeToStudents(trainerId, callback) {
+    if (typeof trainerId === "function") {
+      return trainerService.subscribeToStudents(null, trainerId);
+    }
+    return trainerService.subscribeToStudents(trainerId, callback);
   },
 
   async addStudentByEmail(email, trainerId) {
@@ -645,12 +732,28 @@ export const dataService = {
   },
 
   // Exercise Library Management
+  getCachedExercises() {
+    try {
+      const cached = localStorage.getItem("mg_exercises");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_EXERCISES;
+  },
+
   async getExercises() {
     let exercises = [];
     if (isFirebaseConfigured) {
       try {
         const snapshot = await getDocs(collection(db, "exercises"));
         exercises = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        if (exercises.length > 0) {
+          try {
+            localStorage.setItem("mg_exercises", JSON.stringify(exercises));
+          } catch (e) {}
+        }
       } catch (err) {
         console.warn("Firestore fetch exercises error:", err);
       }
@@ -783,7 +886,7 @@ export const dataService = {
         for (const w of workoutsToSave) {
           const docRef = doc(collection(db, "workouts"));
           const finalItem = { id: docRef.id, ...w };
-          batch.set(docRef, w);
+          batch.set(docRef, finalItem);
           savedWorkouts.push(finalItem);
         }
         await batch.commit();
@@ -805,6 +908,13 @@ export const dataService = {
     });
 
     localStorage.setItem("mg_workouts", JSON.stringify(localWorkouts));
+    try {
+      const studentLocal = JSON.parse(localStorage.getItem(`mg_workouts_${studentId}`) || "[]");
+      const sMap = new Map();
+      studentLocal.forEach(w => { if (w && w.id) sMap.set(w.id, w); });
+      savedWorkouts.forEach(w => { if (w && w.id) sMap.set(w.id, { ...(sMap.get(w.id) || {}), ...w }); });
+      localStorage.setItem(`mg_workouts_${studentId}`, JSON.stringify(Array.from(sMap.values())));
+    } catch (e) {}
     return savedWorkouts;
   },
 

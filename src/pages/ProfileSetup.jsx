@@ -85,6 +85,7 @@ export const ProfileSetup = () => {
   const [bloodGroup, setBloodGroup] = useState("");
   const [occupation, setOccupation] = useState("");
   const [chapter, setChapter] = useState("");
+  const [phone, setPhone] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Computed values
@@ -96,6 +97,7 @@ export const ProfileSetup = () => {
   useEffect(() => {
     if (currentUser) {
       if (currentUser.chapter) setChapter(currentUser.chapter);
+      if (currentUser.phone) setPhone(currentUser.phone);
       if (currentUser.profile) {
         const p = currentUser.profile;
         if (p.dob) setDob(p.dob);
@@ -105,6 +107,7 @@ export const ProfileSetup = () => {
         if (p.bloodGroup) setBloodGroup(p.bloodGroup);
         if (p.occupation) setOccupation(p.occupation);
         if (p.chapter) setChapter(p.chapter);
+        if (p.phone) setPhone(p.phone);
       }
     }
   }, [currentUser]);
@@ -169,6 +172,12 @@ export const ProfileSetup = () => {
     }
   }, [height, weight]);
 
+  const handlePhoneChange = (e) => {
+    const rawVal = e.target.value;
+    const digitsOnly = rawVal.replace(/\D/g, "").slice(0, 10);
+    setPhone(digitsOnly);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -178,8 +187,14 @@ export const ProfileSetup = () => {
       return;
     }
 
-    if (!dob || !gender || !height || !weight || !bloodGroup || !occupation || !chapter) {
-      alert("Please fill in all biometric fields including your chapter selection.");
+    if (!dob || !gender || !height || !weight || !bloodGroup || !occupation || !chapter || !phone) {
+      alert("Please fill in all biometric fields including your phone number and chapter selection.");
+      return;
+    }
+
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (cleanPhone.length !== 10) {
+      alert("Please enter a valid 10-digit phone number (digits only).");
       return;
     }
 
@@ -192,6 +207,7 @@ export const ProfileSetup = () => {
 
     const profileData = {
       fullName: currentUser.fullName || "",
+      phone: cleanPhone,
       dob,
       age: parseInt(age) || 0,
       gender,
@@ -211,6 +227,7 @@ export const ProfileSetup = () => {
       // Update Auth context state (keep registrationCompleted false until Step 2: Health Assessment is done)
       const updatedUser = {
         ...currentUser,
+        phone: cleanPhone,
         chapter,
         profile: profileData,
         registrationCompleted: false
@@ -238,22 +255,40 @@ export const ProfileSetup = () => {
   };
 
   return (
-    <div style={{ maxWidth: "800px", margin: "40px auto", padding: "0 20px" }}>
-      <div style={{ textAlign: "center", marginBottom: "30px" }}>
-        <span className="text-overline">First-Time Profile Setup</span>
-        <h1 style={{ fontSize: "2.2rem" }}>Biometrics & Chapter Selection</h1>
-        <p style={{ color: "var(--muted-text)" }}>Let's compile your health stats to assist the trainer in crafting your routines</p>
+    <div style={{ maxWidth: "800px", margin: "20px auto", padding: "0 20px" }}>
+      <div style={{ textAlign: "center", marginBottom: "20px" }}>
+        <span className="text-overline" style={{ fontSize: "0.85rem", letterSpacing: "1px", fontWeight: "bold" }}>First-Time Profile Setup</span>
+        <h1 style={{ fontSize: "clamp(1.6rem, 5.5vw, 2.2rem)", whiteSpace: "nowrap", margin: "6px 0", lineHeight: "1.2" }}>Your Profile</h1>
+        <p style={{ color: "var(--muted-text)", fontSize: "0.95rem", margin: 0 }}>Let's compile your health stats to assist the trainer in crafting your routines</p>
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
         <div className="glass-card" style={{ padding: "32px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
-          <h3 style={{ gridColumn: "span 2", fontSize: "1.25rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", display: "flex", alignItems: "center", gap: "8.5px" }}>
-            <User size={18} style={{ color: "var(--primary-color)" }} /> Biographics
+          <h3 style={{ gridColumn: "span 2", fontSize: "clamp(1.1rem, 4.2vw, 1.25rem)", whiteSpace: "nowrap", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", display: "flex", alignItems: "center", gap: "8.5px", margin: 0 }}>
+            <User size={18} style={{ color: "var(--primary-color)" }} /> About You
           </h3>
           
           <div className="form-group" style={{ margin: 0 }}>
             <label className="form-label">Full Name</label>
             <input type="text" disabled className="form-input" value={currentUser?.fullName || ""} style={{ background: "var(--accent-light)", cursor: "not-allowed" }} />
+          </div>
+
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label">Phone Number</label>
+            <input
+              type="tel"
+              required
+              maxLength={10}
+              value={phone}
+              onChange={handlePhoneChange}
+              placeholder="E.g. 9876543210"
+              className="form-input"
+            />
+            {phone && phone.length !== 10 && (
+              <span style={{ fontSize: "0.78rem", color: "#e53935", marginTop: "4px", display: "block" }}>
+                Phone number must be exactly 10 digits ({phone.length}/10)
+              </span>
+            )}
           </div>
 
           <div className="form-group" style={{ margin: 0 }}>

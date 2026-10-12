@@ -14,6 +14,26 @@ import { db, isFirebaseConfigured } from "./firebase";
 import { studentService } from "./studentService";
 
 export const trainerService = {
+  // Synchronous cache retrieval for instant 0ms Trainer Portal rendering
+  getCachedStudents(trainerId = null) {
+    try {
+      const key = `mg_trainer_students_${trainerId || "all"}`;
+      const cached = localStorage.getItem(key);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      const fallback = localStorage.getItem("mg_trainer_students_all");
+      if (fallback) {
+        const parsedFallback = JSON.parse(fallback);
+        if (Array.isArray(parsedFallback) && parsedFallback.length > 0) return parsedFallback;
+      }
+    } catch (e) {
+      console.warn("Local storage getCachedStudents warning:", e);
+    }
+    return [];
+  },
+
   // Fetch all students belonging to a trainer or general student list
   async getStudentsForTrainer(trainerId = null, forceServer = false) {
     const studentMap = new Map();
@@ -43,6 +63,7 @@ export const trainerService = {
       const merged = {
         ...existing,
         ...data,
+        id: existingKey || uid,
         uid: existingKey || uid,
         role: "student",
         fullName: data.fullName || existing.fullName || (emailLower ? emailLower.split("@")[0] : "Student"),
@@ -107,14 +128,32 @@ export const trainerService = {
     }
 
     const studentList = Array.from(studentMap.values());
-    for (const student of studentList) {
-      if (student.uid) {
-        try {
-          const workouts = await dataService.getStudentWorkouts(student.uid).catch(() => []);
-          student.workouts = workouts;
-        } catch (e) {}
-      }
-    }
+    
+    // Parallelize student workout fetching for high performance background updates
+    await Promise.all(
+      studentList.map(async (student) => {
+        const sid = student.uid || student.id;
+        if (sid) {
+          try {
+            const workouts = await dataService.getStudentWorkouts(sid, forceServer).catch(() => null);
+            if (workouts !== null) {
+              if (Array.isArray(workouts) && workouts.length > 0) {
+                student.workouts = workouts;
+              } else if (!student.workouts || student.workouts.length === 0) {
+                student.workouts = workouts || [];
+              }
+            }
+          } catch (e) {}
+        }
+      })
+    );
+
+    // Save updated student list to local storage cache
+    try {
+      const key = `mg_trainer_students_${trainerId || "all"}`;
+      localStorage.setItem(key, JSON.stringify(studentList));
+      localStorage.setItem("mg_trainer_students_all", JSON.stringify(studentList));
+    } catch (e) {}
 
     return studentList;
   },
@@ -136,7 +175,13 @@ export const trainerService = {
 
     if (typeof cb !== "function") return () => {};
 
-    // Immediate initial fetch
+    // Deliver cached students synchronously if present
+    const cached = this.getCachedStudents(tId);
+    if (cached && cached.length > 0) {
+      cb(cached);
+    }
+
+    // Initial background fetch
     this.getStudentsForTrainer(tId)
       .then(students => cb(students))
       .catch(err => console.error("Initial students fetch error:", err));
@@ -147,7 +192,7 @@ export const trainerService = {
       const unsubUsers = onSnapshot(
         collection(db, "users"),
         async () => {
-          const updated = await this.getStudentsForTrainer(tId).catch(() => []);
+          const updated = await this.getStudentsForTrainer(tId, true).catch(() => []);
           cb(updated);
         },
         (err) => {
@@ -158,7 +203,7 @@ export const trainerService = {
       const unsubStudents = onSnapshot(
         collection(db, "students"),
         async () => {
-          const updated = await this.getStudentsForTrainer(tId).catch(() => []);
+          const updated = await this.getStudentsForTrainer(tId, true).catch(() => []);
           cb(updated);
         },
         (err) => {
@@ -169,7 +214,7 @@ export const trainerService = {
       const unsubWorkouts = onSnapshot(
         collection(db, "workouts"),
         async () => {
-          const updated = await this.getStudentsForTrainer(tId).catch(() => []);
+          const updated = await this.getStudentsForTrainer(tId, false).catch(() => []);
           cb(updated);
         },
         (err) => {

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { dataService } from "../services/dataService";
+import { dataService, getLocalTodayStr } from "../services/dataService";
+import calendarRelaxImg from "../assets/calendar_relax.png";
 import workoutKnowledgeBase from "../db/workoutKnowledgeBase.json";
 import { LeftSidebar } from "../components/LeftSidebar";
 import { WorkoutsTab } from "../components/WorkoutsTab";
@@ -24,7 +25,8 @@ import {
   Droplet,
   Heart,
   TrendingDown,
-  Sparkles
+  Sparkles,
+  CheckCircle2
 } from "lucide-react";
 
 export const StudentDashboard = () => {
@@ -77,7 +79,7 @@ export const StudentDashboard = () => {
     }
   }, [selectedDetailWorkout]);
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getLocalTodayStr();
   const refreshData = async () => {
     if (!currentUser) return;
     try {
@@ -242,7 +244,22 @@ export const StudentDashboard = () => {
 
     // Call background refresh to stay synced
     refreshData();
-  }, [currentUser]);
+
+    // Attach active real-time Firestore listener for workouts
+    let unsubscribeWorkouts = () => {};
+    if (dataService.subscribeToStudentWorkouts) {
+      unsubscribeWorkouts = dataService.subscribeToStudentWorkouts(currentUser.uid, (freshWorkouts) => {
+        setWorkouts(freshWorkouts);
+        try {
+          localStorage.setItem(`mg_workouts_${currentUser.uid}`, JSON.stringify(freshWorkouts));
+        } catch (e) {}
+      });
+    }
+
+    return () => {
+      if (typeof unsubscribeWorkouts === "function") unsubscribeWorkouts();
+    };
+  }, [currentUser?.uid]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -372,13 +389,31 @@ export const StudentDashboard = () => {
     });
 
     try {
-      await dataService.logWorkoutCompletion(w.id, itemLogs, { completed: true, completionPercentage: 100 });
+      const nowIso = new Date().toISOString();
+      const localToday = getLocalTodayStr();
+      await dataService.logWorkoutCompletion(w.id, itemLogs, { 
+        completed: true, 
+        completedBy: "student",
+        completionPercentage: 100 
+      });
       await dataService.updateWorkout(w.id, {
         completed: true,
+        completedBy: "student",
         skipped: false,
         status: "completed",
-        completedAt: new Date().toISOString()
+        completedAt: nowIso,
+        dateCompleted: localToday
       });
+
+      // Optimistically update local workouts state so only this workout moves to Completed
+      setWorkouts(prev => prev.map(item => item.id === w.id ? {
+        ...item,
+        completed: true,
+        completedBy: "student",
+        status: "completed",
+        completedAt: nowIso,
+        dateCompleted: localToday
+      } : item));
 
       await dataService.saveWorkoutLog({
         studentId: currentUser.uid,
@@ -601,16 +636,37 @@ export const StudentDashboard = () => {
   };
 
   const hpMood = getMoodDetails(hpScore);
-  const todaysWorkouts = (workouts || []).filter((w) => {
-    if (!w || !w.dateAssigned) return true;
-    const dateStr = typeof w.dateAssigned === "string" 
-      ? w.dateAssigned 
-      : typeof w.dateAssigned?.toDate === "function"
-        ? w.dateAssigned.toDate().toISOString().split("T")[0]
-        : String(w.dateAssigned);
-    return dateStr === todayStr || dateStr.startsWith(todayStr);
-  });
-  const completedCount = todaysWorkouts.filter(w => w?.completed).length;
+  const isCompletedToday = (w) => {
+    if (!(w.completed || w.status === "completed")) return false;
+    const rawDate = w.dateCompleted || w.completedAt;
+    if (!rawDate) return false;
+    if (typeof rawDate === "string") {
+      const s = rawDate.trim();
+      if (s.toLowerCase() === "today" || s.toLowerCase() === "done") return true;
+      if (s.includes("/")) {
+        const parts = s.split("/");
+        if (parts.length === 3) {
+          const d = parts[0].padStart(2, "0");
+          const m = parts[1].padStart(2, "0");
+          const y = parts[2];
+          return `${y}-${m}-${d}` === todayStr;
+        }
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) return getLocalTodayStr(d) === todayStr;
+      if (s.includes("-") && s.length === 10) return s === todayStr;
+      return s === todayStr;
+    }
+    const d = new Date(rawDate?.toDate ? rawDate.toDate() : rawDate);
+    if (!isNaN(d.getTime())) return getLocalTodayStr(d) === todayStr;
+    return false;
+  };
+
+  const activeAssignedWorkouts = (workouts || []).filter(w => !(w.completed || w.status === "completed"));
+  const completedWorkoutsList = (workouts || []).filter(w => (w.completed || w.status === "completed") && isCompletedToday(w));
+  const todaysWorkouts = [...activeAssignedWorkouts, ...completedWorkoutsList];
+
+  const completedCount = completedWorkoutsList.length;
 
   const renderDashboardTab = () => {
     // Sparkline/LineChart data matching
@@ -791,178 +847,251 @@ export const StudentDashboard = () => {
               Assigned Wellness Plan
             </h2>
 
-            {todaysWorkouts.length > 0 ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                {todaysWorkouts.map(w => {
-                  const isCompleted = w.completed || w.status === "completed";
-                  const isSkipped = !isCompleted && (w.skipped || w.status === "skipped");
-
-                  return (
-                    <div 
-                      key={w.id} 
-                      onClick={() => {
-                        if (isSkipped) handleRedoWorkout(w);
-                        else setSelectedDetailWorkout(w);
-                      }}
-                      style={{ 
-                        display: "flex", 
-                        background: "#fcfdfc", 
-                        border: "1px solid #f1f5f9", 
-                        borderRadius: "16px", 
-                        padding: "20px", 
-                        alignItems: "center", 
-                        justifyContent: "space-between", 
-                        gap: "16px", 
-                        flexWrap: "wrap",
-                        cursor: "pointer",
-                        transition: "all 0.2s ease"
-                      }}
-                    >
-                      <div style={{ flex: 1, minWidth: "200px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                          <span style={{ display: "inline-flex", background: "#e2f1e7", padding: "8px", borderRadius: "8px" }}>
-                            <Dumbbell size={18} style={{ color: "#143e23" }} />
-                          </span>
-                          <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#143e23", margin: 0 }}>
-                            {w.name}
-                          </h4>
-                        </div>
-                        
-                        <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 0 12px" }}>
-                          {w.description || "Assigned wellness routine."}
-                        </p>
-
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem", color: "#143e23", fontWeight: 700 }}>
-                          <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
-                            🧘 {w.items?.length || 1} Poses
-                          </span>
-                          <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
-                            ⏱ {w.items?.reduce((s, c) => s + (parseInt(c.duration) || 5), 0) || 5} Mins
-                          </span>
-                          <span style={{ 
-                            background: isCompleted ? "#C8E6C9" : isSkipped ? "#FFEBEE" : "#FFF3E0", 
-                            color: isCompleted ? "#1B5E20" : isSkipped ? "#C62828" : "#E65100", 
-                            padding: "4px 10px", 
-                            borderRadius: "15px",
-                            fontWeight: "800" 
-                          }}>
-                            {isCompleted ? "Completed" : isSkipped ? "Skipped Workout" : "Scheduled"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                        {isCompleted ? (
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#2E7D32", fontWeight: "bold", fontSize: "0.9rem", background: "#e8f5e9", padding: "6px 14px", borderRadius: "20px" }}>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2.5">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                            ✓ Routine Completed
-                          </div>
-                        ) : isSkipped ? (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleRedoWorkout(w);
-                            }}
-                            style={{
-                              background: "#FFF3E0",
-                              border: "1.5px solid #FFE0B2",
-                              color: "#E65100",
-                              borderRadius: "40px",
-                              padding: "8px 16px",
-                              fontSize: "0.82rem",
-                              fontWeight: "700",
-                              cursor: "pointer",
-                              height: "38px"
-                            }}
-                          >
-                            Redo Workout
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedDetailWorkout(w);
-                              }}
-                              className="btn-primary"
-                              style={{ background: "#143e23", padding: "8px 18px", fontSize: "0.82rem", height: "38px", borderRadius: "40px" }}
-                            >
-                              Start
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSkipWorkout(w.id);
-                              }}
-                              style={{
-                                background: "transparent",
-                                border: "1.5px solid #FFCDD2",
-                                color: "#D32F2F",
-                                borderRadius: "40px",
-                                padding: "8px 14px",
-                                fontSize: "0.82rem",
-                                fontWeight: "600",
-                                cursor: "pointer",
-                                height: "38px"
-                              }}
-                            >
-                              Skip
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenCompletionModal(w);
-                              }}
-                              style={{
-                                background: "#e2f1e7",
-                                border: "1.5px solid #EEF2EC",
-                                color: "#143e23",
-                                borderRadius: "40px",
-                                padding: "8px 14px",
-                                fontSize: "0.82rem",
-                                fontWeight: "700",
-                                cursor: "pointer",
-                                height: "38px"
-                              }}
-                            >
-                              Mark as Completed
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+            {/* WORKOUTS DISPLAY: EMPTY STATE OR SECTIONS */}
+            {activeAssignedWorkouts.length === 0 && completedWorkoutsList.length === 0 ? (
+              /* CUSTOM EMPTY STATE DESIGN (MATCHING REFERENCE IMAGE) */
+              <div 
+                style={{
+                  background: "#f0fdf4",
+                  borderRadius: "20px",
+                  padding: "36px 20px 32px 20px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  textAlign: "center",
+                  boxShadow: "0 2px 10px rgba(20, 62, 35, 0.03)"
+                }}
+              >
+                <div style={{ maxWidth: "240px", width: "100%", marginBottom: "20px", display: "flex", justifyContent: "center" }}>
+                  <img 
+                    src={calendarRelaxImg} 
+                    alt="Take time to relax illustration" 
+                    style={{ width: "100%", height: "auto", maxHeight: "190px", objectFit: "contain" }}
+                  />
+                </div>
+                <h3 style={{ fontSize: "1.55rem", fontWeight: "800", color: "#143e23", margin: "0 0 8px 0", fontFamily: "'Inter', sans-serif" }}>
+                  Take this time to relax
+                </h3>
+                <p style={{ fontSize: "0.95rem", color: "#526058", margin: 0, fontWeight: "500", maxWidth: "320px", lineHeight: "1.45" }}>
+                  Your trainer hasn't assigned a workout for today.
+                </p>
               </div>
             ) : (
-              <div className="empty-schedule-box" style={{ background: "#fcfdfc", border: "1px solid #f1f5f9", borderRadius: "16px", padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-                <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
-                  <div style={{ width: "48px", height: "48px", backgroundColor: "#e2f1e7", borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#143e23" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="7" r="2" fill="#143e23" />
-                      <path d="M12 9v7M8 12h8M6 16c1-1 3-2 6-2s5 1 6 2M4 19c2-1 5-1.5 8-1.5s6 .5 8 1.5" />
-                      <path d="M12 3a9 9 0 0 0-4 1.5M12 3a9 9 0 0 1 4 1.5" opacity="0.3" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h4 style={{ fontSize: "15px", fontWeight: "700", color: "#0f172a", margin: 0 }}>
-                      No assigned session scheduled for today!
-                    </h4>
-                    <p style={{ fontSize: "12px", color: "#64748b", marginTop: "4px", lineHeight: "1.4" }}>
-                      Your trainer hasn't scheduled a routine for today. Relax, practice self-guided So-Ham meditation, or check your progress.
-                    </p>
-                  </div>
-                </div>
+              <>
+                {/* ASSIGNED WORKOUTS SECTION */}
+                {activeAssignedWorkouts.length > 0 && (
+                  <div style={{ marginBottom: "24px" }}>
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: "800", color: "#143e23", margin: "0 0 14px 0", fontFamily: "'Inter', sans-serif" }}>
+                      Assigned Workouts
+                    </h3>
 
-                <button 
-                  onClick={() => handleTabChange("progress")}
-                  style={{ background: "#143e23", color: "#ffffff", borderRadius: "10px", fontSize: "13px", fontWeight: "700", padding: "12px 20px", border: "none", cursor: "pointer", width: "100%", textAlign: "center" }}
-                >
-                  View History
-                </button>
-              </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                      {activeAssignedWorkouts.map(w => {
+                        const isSkipped = w.skipped || w.status === "skipped";
+
+                        return (
+                          <div 
+                            key={w.id} 
+                            onClick={() => {
+                              if (isSkipped) handleRedoWorkout(w);
+                              else setSelectedDetailWorkout(w);
+                            }}
+                            style={{ 
+                              display: "flex", 
+                              background: "#fcfdfc", 
+                              border: "1px solid #f1f5f9", 
+                              borderRadius: "16px", 
+                              padding: "20px", 
+                              alignItems: "center", 
+                              justifyContent: "space-between", 
+                              gap: "16px", 
+                              flexWrap: "wrap",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease"
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: "200px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                <span style={{ display: "inline-flex", background: "#e2f1e7", padding: "8px", borderRadius: "8px" }}>
+                                  <Dumbbell size={18} style={{ color: "#143e23" }} />
+                                </span>
+                                <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#143e23", margin: 0 }}>
+                                  {w.name}
+                                </h4>
+                              </div>
+                              
+                              <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 0 12px" }}>
+                                {w.description || "Assigned wellness routine."}
+                              </p>
+
+                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem", color: "#143e23", fontWeight: 700 }}>
+                                <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
+                                  🧘 {w.items?.length || 1} Poses
+                                </span>
+                                <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
+                                  ⏱ {w.items?.reduce((s, c) => s + (parseInt(c.duration) || 5), 0) || 5} Mins
+                                </span>
+                                <span style={{ 
+                                  background: isSkipped ? "#FFEBEE" : "#FFF3E0", 
+                                  color: isSkipped ? "#C62828" : "#E65100", 
+                                  padding: "4px 10px", 
+                                  borderRadius: "15px",
+                                  fontWeight: "800" 
+                                }}>
+                                  {isSkipped ? "Skipped Workout" : "Assigned"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                              {isSkipped ? (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRedoWorkout(w);
+                                  }}
+                                  style={{
+                                    background: "#FFF3E0",
+                                    border: "1.5px solid #FFE0B2",
+                                    color: "#E65100",
+                                    borderRadius: "40px",
+                                    padding: "8px 16px",
+                                    fontSize: "0.82rem",
+                                    fontWeight: "700",
+                                    cursor: "pointer",
+                                    height: "38px"
+                                  }}
+                                >
+                                  Redo Workout
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedDetailWorkout(w);
+                                    }}
+                                    className="btn-primary"
+                                    style={{ background: "#143e23", padding: "8px 18px", fontSize: "0.82rem", height: "38px", borderRadius: "40px" }}
+                                  >
+                                    Start
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSkipWorkout(w.id);
+                                    }}
+                                    style={{
+                                      background: "transparent",
+                                      border: "1.5px solid #FFCDD2",
+                                      color: "#D32F2F",
+                                      borderRadius: "40px",
+                                      padding: "8px 14px",
+                                      fontSize: "0.82rem",
+                                      fontWeight: "600",
+                                      cursor: "pointer",
+                                      height: "38px"
+                                    }}
+                                  >
+                                    Skip
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenCompletionModal(w);
+                                    }}
+                                    style={{
+                                      background: "#e2f1e7",
+                                      border: "1.5px solid #EEF2EC",
+                                      color: "#143e23",
+                                      borderRadius: "40px",
+                                      padding: "8px 14px",
+                                      fontSize: "0.82rem",
+                                      fontWeight: "700",
+                                      cursor: "pointer",
+                                      height: "38px"
+                                    }}
+                                  >
+                                    Mark as Completed
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* TODAY'S COMPLETED WORKOUTS SECTION */}
+                {completedWorkoutsList.length > 0 && (
+                  <div>
+                    <h3 style={{ fontSize: "1.05rem", fontWeight: "800", color: "#143e23", margin: "16px 0 14px 0", fontFamily: "'Inter', sans-serif" }}>
+                      Today's Completed Workouts
+                    </h3>
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                      {completedWorkoutsList.map(w => {
+                        const completedBy = w.completedBy === "trainer" || w.notes?.includes("trainer") ? "Trainer" : "Student";
+                        const dateStr = w.completedAt ? new Date(w.completedAt).toLocaleDateString() : (w.dateCompleted || "Today");
+
+                        return (
+                          <div 
+                            key={w.id} 
+                            onClick={() => setSelectedDetailWorkout(w)}
+                            style={{ 
+                              display: "flex", 
+                              background: "#f0fdf4", 
+                              border: "1px solid #dcfce7", 
+                              borderRadius: "16px", 
+                              padding: "20px", 
+                              alignItems: "center", 
+                              justifyContent: "space-between", 
+                              gap: "16px", 
+                              flexWrap: "wrap",
+                              cursor: "pointer",
+                              transition: "all 0.2s ease"
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: "200px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                <span style={{ display: "inline-flex", background: "#c8e6c9", padding: "8px", borderRadius: "8px" }}>
+                                  <CheckCircle2 size={18} style={{ color: "#1b5e20" }} />
+                                </span>
+                                <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#1b5e20", margin: 0 }}>
+                                  {w.name}
+                                </h4>
+                              </div>
+                              
+                              <p style={{ fontSize: "0.85rem", color: "#475569", margin: "8px 0 12px" }}>
+                                {w.description || "Completed wellness routine."}
+                              </p>
+
+                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem", color: "#1b5e20", fontWeight: 700 }}>
+                                <span style={{ background: "#dcfce7", padding: "4px 10px", borderRadius: "15px" }}>
+                                  Completed Today ({dateStr})
+                                </span>
+                                <span style={{ background: "#dcfce7", padding: "4px 10px", borderRadius: "15px" }}>
+                                  Completed By: {completedBy}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#2E7D32", fontWeight: "bold", fontSize: "0.9rem", background: "#e8f5e9", padding: "6px 14px", borderRadius: "20px" }}>
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2.5">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                              Completed Today
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 

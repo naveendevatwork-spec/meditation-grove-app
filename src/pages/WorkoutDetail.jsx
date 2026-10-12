@@ -221,7 +221,26 @@ export const WorkoutDetail = () => {
         };
       });
 
-      await dataService.logWorkoutCompletion(selectedWorkout.id, logsArray);
+      await dataService.logWorkoutCompletion(selectedWorkout.id, logsArray, { completedBy: "student" });
+      await dataService.updateWorkout(selectedWorkout.id, {
+        completed: true,
+        skipped: false,
+        status: "completed",
+        completedAt: new Date().toISOString(),
+        dateCompleted: new Date().toISOString().split("T")[0]
+      });
+      if (currentUser?.uid) {
+        await dataService.saveWorkoutLog({
+          studentId: currentUser.uid,
+          studentName: currentUser.fullName || "Student",
+          workoutId: selectedWorkout.id,
+          workoutName: selectedWorkout.name,
+          repsPerformed: logsArray.reduce((acc, i) => acc + (i.completedReps || 0), 0),
+          setsCompleted: logsArray.reduce((acc, i) => acc + (i.completedSets || 0), 0),
+          actualDuration: logsArray.reduce((acc, i) => acc + (i.completedDuration || 0), 0),
+          perceivedDifficulty: 3
+        }).catch(() => {});
+      }
       
       showToast("Workout completed", 5);
       setIsSessionActive(false);
@@ -270,7 +289,26 @@ export const WorkoutDetail = () => {
     e.preventDefault();
     try {
       const logsArray = Object.values(logInputs);
-      await dataService.logWorkoutCompletion(selectedWorkout.id, logsArray);
+      await dataService.logWorkoutCompletion(selectedWorkout.id, logsArray, { completedBy: "student" });
+      await dataService.updateWorkout(selectedWorkout.id, {
+        completed: true,
+        skipped: false,
+        status: "completed",
+        completedAt: new Date().toISOString(),
+        dateCompleted: new Date().toISOString().split("T")[0]
+      });
+      if (currentUser?.uid) {
+        await dataService.saveWorkoutLog({
+          studentId: currentUser.uid,
+          studentName: currentUser.fullName || "Student",
+          workoutId: selectedWorkout.id,
+          workoutName: selectedWorkout.name,
+          repsPerformed: logsArray.reduce((acc, i) => acc + (parseInt(i.completedReps || i.repetitions) || 0), 0),
+          setsCompleted: logsArray.reduce((acc, i) => acc + (parseInt(i.completedSets || i.sets) || 0), 0),
+          actualDuration: logsArray.reduce((acc, i) => acc + (parseInt(i.completedDuration || i.duration) || 0), 0),
+          perceivedDifficulty: 3
+        }).catch(() => {});
+      }
       
       showToast("Workout completed", 5);
       setShowLogModal(false);

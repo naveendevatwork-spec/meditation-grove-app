@@ -298,7 +298,7 @@ export const ClassAttendanceTab = ({ students = [], onBack }) => {
         style={{
           background: "#ffffff",
           borderRadius: "20px",
-          padding: "16px 14px",
+          padding: "16px 18px",
           boxShadow: "0 2px 12px rgba(0, 0, 0, 0.03)",
           display: "flex",
           flexDirection: "column",
@@ -427,7 +427,7 @@ export const ClassAttendanceTab = ({ students = [], onBack }) => {
         style={{
           background: "#ffffff",
           borderRadius: "20px",
-          padding: "16px 14px",
+          padding: "16px 18px",
           boxShadow: "0 2px 12px rgba(0, 0, 0, 0.03)",
           display: "flex",
           flexDirection: "column",
@@ -482,7 +482,7 @@ export const ClassAttendanceTab = ({ students = [], onBack }) => {
         </div>
 
         {/* COMPACT 3 STAT CARDS IN ONE ROW */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", width: "100%" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px", width: "100%" }}>
           {/* Card 1: Total */}
           <div
             style={{
@@ -556,7 +556,7 @@ export const ClassAttendanceTab = ({ students = [], onBack }) => {
         style={{
           background: "#ffffff",
           borderRadius: "20px",
-          padding: "16px 14px",
+          padding: "16px 18px",
           boxShadow: "0 2px 12px rgba(0, 0, 0, 0.03)",
           display: "flex",
           flexDirection: "column",
@@ -615,7 +615,7 @@ export const ClassAttendanceTab = ({ students = [], onBack }) => {
             </p>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             {chapterStudents.map((student, idx) => {
               const sId = student.uid || student.id;
 
@@ -639,7 +639,7 @@ export const ClassAttendanceTab = ({ students = [], onBack }) => {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: "10px 12px",
+                    padding: "10px 16px",
                     borderRadius: "14px",
                     border: "1px solid #edf2ee",
                     background: "#ffffff",
