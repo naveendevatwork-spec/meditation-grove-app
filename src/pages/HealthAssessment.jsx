@@ -107,15 +107,15 @@ export const HealthAssessment = () => {
   };
 
   return (
-    <div style={{ maxWidth: "840px", margin: "40px auto", padding: "0 20px" }}>
-      <div style={{ textAlign: "center", marginBottom: "30px" }}>
-        <span className="text-overline" style={{ fontSize: "0.95rem", letterSpacing: "1px", fontWeight: "bold" }}>
+    <div className="assessment-page-container" style={{ maxWidth: "840px", margin: "16px auto", padding: "0 10px" }}>
+      <div style={{ textAlign: "center", marginBottom: "18px" }}>
+        <span className="text-overline" style={{ fontSize: "0.85rem", letterSpacing: "1px", fontWeight: "bold" }}>
           Step {currentStep} of 2
         </span>
-        <h1 style={{ fontSize: "2.5rem", fontFamily: "'Playfair Display', serif", marginTop: "10px" }}>
-          Health & Wellness Assessment
+        <h1 style={{ fontSize: "clamp(1.5rem, 5.2vw, 2.2rem)", fontFamily: "'Playfair Display', serif", whiteSpace: "nowrap", margin: "6px 0 4px 0", lineHeight: "1.2" }}>
+          Wellness Assessment
         </h1>
-        <p style={{ color: "var(--muted-text)", fontSize: "1.05rem", marginTop: "5px" }}>
+        <p style={{ color: "var(--muted-text)", fontSize: "0.95rem", margin: 0 }}>
           Provide wellness details so your trainer can customize appropriate modifications for your profile.
         </p>
       </div>
@@ -129,11 +129,11 @@ export const HealthAssessment = () => {
             transition: "transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)"
           }}>
             {/* Step 1: Conditions */}
-            <div style={{ width: "50%", paddingRight: "15px", flexShrink: 0, boxSizing: "border-box" }}>
+            <div style={{ width: "50%", paddingRight: "8px", flexShrink: 0, boxSizing: "border-box" }}>
               {/* Conditions checklist */}
-              <div className="glass-card" style={{ padding: "32px" }}>
-                <h3 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "20px", display: "flex", alignItems: "center", gap: "8.5px", fontWeight: 700 }}>
-                  <HeartPulse size={22} style={{ color: "var(--primary-color)" }} /> Medical & Mental Conditions
+              <div className="glass-card" style={{ padding: "24px 20px" }}>
+                <h3 style={{ fontSize: "clamp(1.25rem, 4.8vw, 1.45rem)", whiteSpace: "nowrap", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "20px", display: "flex", alignItems: "center", gap: "8.5px", fontWeight: 700 }}>
+                  <HeartPulse size={22} style={{ color: "var(--primary-color)" }} /> Health & Wellness
                 </h3>
 
                 <p style={{ fontSize: "1.05rem", color: "var(--muted-text)", marginBottom: "20px" }}>
@@ -178,10 +178,10 @@ export const HealthAssessment = () => {
             </div>
 
             {/* Step 2: Medications, Injuries, Allergies, Goals */}
-            <div style={{ width: "50%", paddingLeft: "15px", flexShrink: 0, boxSizing: "border-box" }}>
-              <div className="glass-card" style={{ padding: "32px", display: "flex", flexDirection: "column", gap: "24px" }}>
-                <h3 style={{ fontSize: "1.35rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", display: "flex", alignItems: "center", gap: "8.5px", fontWeight: 700 }}>
-                  <Notebook size={22} style={{ color: "var(--primary-color)" }} /> Medications, Injuries & Objectives
+            <div style={{ width: "50%", paddingLeft: "8px", flexShrink: 0, boxSizing: "border-box" }}>
+              <div className="glass-card" style={{ padding: "24px 20px", display: "flex", flexDirection: "column", gap: "24px" }}>
+                <h3 style={{ fontSize: "clamp(1.25rem, 4.8vw, 1.45rem)", whiteSpace: "nowrap", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", display: "flex", alignItems: "center", gap: "8.5px", fontWeight: 700 }}>
+                  <Notebook size={22} style={{ color: "var(--primary-color)" }} /> Medical History
                 </h3>
 
                 {/* Current Medications */}
@@ -264,11 +264,16 @@ export const HealthAssessment = () => {
 
       <style>{`
         @media (max-width: 600px) {
+          .assessment-page-container {
+            padding: 0 8px !important;
+            margin: 10px auto !important;
+          }
           form .glass-card {
-            padding: 20px !important;
+            padding: 16px 12px !important;
           }
           .checkbox-grid {
             grid-template-columns: 1fr !important;
+            gap: 10px !important;
           }
         }
       `}</style>

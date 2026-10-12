@@ -12,9 +12,9 @@ export const AchievementsTab = () => {
   ];
 
   return (
-    <div className="glass-card" style={{ padding: "26px" }}>
-      <h2 style={{ fontSize: "1.4rem", marginBottom: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
-        <Trophy size={22} style={{ color: "var(--primary-color)" }} /> My Achievements & Level Milestones
+    <div className="glass-card" style={{ padding: "24px 20px" }}>
+      <h2 style={{ fontSize: "clamp(1.25rem, 4.8vw, 1.45rem)", whiteSpace: "nowrap", marginBottom: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+        <Trophy size={22} style={{ color: "var(--primary-color)" }} /> My Achievements
       </h2>
       <p style={{ color: "var(--muted-text)", fontSize: "0.88rem", marginBottom: "25px" }}>
         Maintain your daily routines and check-in to unlock stars! These functions are placeholders for level-up awards.

@@ -33,9 +33,17 @@ export const AuthProvider = ({ children }) => {
           if (user) {
             setCurrentUser(user);
             localStorage.setItem("mg_session", JSON.stringify(user));
+            try {
+              const users = JSON.parse(localStorage.getItem("mg_users") || "{}");
+              users[user.uid] = { ...(users[user.uid] || {}), ...user };
+              localStorage.setItem("mg_users", JSON.stringify(users));
+            } catch (e) {}
           } else {
-            setCurrentUser(null);
-            localStorage.removeItem("mg_session");
+            // Only clear state if session was explicitly removed by user-initiated logout
+            const savedSession = localStorage.getItem("mg_session");
+            if (!savedSession) {
+              setCurrentUser(null);
+            }
           }
         });
       } catch (e) {
@@ -77,9 +85,9 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     setLoading(true);
     try {
-      await dataService.logout();
-      setCurrentUser(null);
       localStorage.removeItem("mg_session");
+      setCurrentUser(null);
+      await dataService.logout();
     } finally {
       setLoading(false);
     }

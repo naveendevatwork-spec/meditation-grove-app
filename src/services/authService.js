@@ -175,7 +175,7 @@ export const authService = {
                 fullName: firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : "User"),
                 phone: "",
                 role: role,
-                registrationCompleted: true,
+                registrationCompleted: isTrainer,
                 createdAt: new Date().toISOString()
               };
               await setDoc(userDocRef, userData, { merge: true }).catch(() => {});
@@ -190,7 +190,7 @@ export const authService = {
               fullName: firebaseUser.displayName || "User",
               phone: "",
               role: role,
-              registrationCompleted: true,
+              registrationCompleted: isTrainer,
               createdAt: new Date().toISOString()
             });
           }

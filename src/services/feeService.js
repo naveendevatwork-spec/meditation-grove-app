@@ -1,21 +1,79 @@
 import { db, auth, isFirebaseConfigured } from "./firebase";
-import { doc, getDoc, setDoc, onSnapshot, collection, query, where, getDocs } from "firebase/firestore";
+import { 
+  doc, 
+  getDoc, 
+  setDoc, 
+  deleteDoc,
+  onSnapshot, 
+  collection, 
+  query, 
+  where, 
+  getDocs 
+} from "firebase/firestore";
 
 /**
  * Isolated Real-time Monthly Fees Tracking Service
- * Source of Truth: Firebase Firestore (using permitted collections fallback: history -> workout_logs -> workouts -> feeRecords)
- * Performance Cache: localStorage
- * Realtime Synchronization: Firestore onSnapshot
+ * Source of Truth: Firebase Firestore ('feeRecords' collection ONLY)
+ * Cache: localStorage (updated strictly by Firebase data)
+ * Realtime Sync: Single Firestore onSnapshot listener per month
  */
 export const feeService = {
-  getDocId(year, month) {
+  getDocId(studentId, year, month) {
     const monthStr = String(month).padStart(2, "0");
-    return `fee_monthly_${year}_${monthStr}`;
+    return `fee_${studentId}_${year}_${monthStr}`;
   },
 
   getCacheKey(year, month) {
     const monthStr = String(month).padStart(2, "0");
     return `mg_fee_records_${year}_${monthStr}`;
+  },
+
+  /**
+   * Clear all local storage cache keys related to fee records
+   */
+  clearLocalFeeCache() {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("mg_fee_records_")) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch (e) {}
+  },
+
+  /**
+   * One-time Cleanup of test/corrupted fee records from Firestore
+   */
+  async resetAndCleanupTestFeeRecords() {
+    this.clearLocalFeeCache();
+    if (!isFirebaseConfigured || !db) return { success: true };
+
+    const collectionsToClean = ["feeRecords", "history", "workout_logs", "workouts", "fee_records", "fees"];
+    for (const colName of collectionsToClean) {
+      try {
+        const snapshot = await getDocs(collection(db, colName));
+        for (const docSnap of snapshot.docs) {
+          const docId = docSnap.id;
+          const data = docSnap.data();
+          const isFeeDoc = docId.startsWith("fee_") || 
+                           docId.startsWith("fee_monthly_") || 
+                           data?.type === "fee_record" || 
+                           data?.type === "monthly_fee_summary";
+          if (isFeeDoc) {
+            try {
+              await deleteDoc(doc(db, colName, docId));
+              console.log(`✓ Deleted test fee document /${colName}/${docId}`);
+            } catch (err) {
+              console.warn(`Failed to delete /${colName}/${docId}:`, err);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn(`Collection cleanup check warning for /${colName}:`, e);
+      }
+    }
+    return { success: true };
   },
 
   /**
@@ -26,10 +84,10 @@ export const feeService = {
 
     const numYear = Number(year);
     const numMonth = Number(month);
-    const docId = this.getDocId(numYear, numMonth);
+    const monthStr = String(numMonth).padStart(2, "0");
     const cacheKey = this.getCacheKey(numYear, numMonth);
 
-    // 1. Deliver local cache if present for instant 0ms rendering
+    // 1. Deliver local cache if present for instant 0ms startup
     let hasCached = false;
     try {
       const cached = localStorage.getItem(cacheKey);
@@ -44,97 +102,44 @@ export const feeService = {
       return () => {};
     }
 
-    // 2. Attach Firestore realtime onSnapshot listener across permitted collections
-    const collectionsToTry = ["history", "workout_logs", "workouts", "feeRecords", "fee_records", "fees"];
-    const unsubs = [];
-    let activeCol = null;
+    // 2. Attach SINGLE Firestore realtime onSnapshot query on /feeRecords ONLY
+    try {
+      const q = query(
+        collection(db, "feeRecords"),
+        where("year", "==", numYear),
+        where("month", "==", numMonth)
+      );
 
-    const trySubscribe = (index) => {
-      if (index >= collectionsToTry.length) {
-        if (!hasCached && !activeCol) callback({});
-        return;
-      }
-      const colName = collectionsToTry[index];
-      try {
-        // A. Listen to monthly consolidated fee document (primary real-time source)
-        const docRef = doc(db, colName, docId);
-        const unsubDoc = onSnapshot(
-          docRef,
-          (snap) => {
-            if (snap.exists()) {
-              activeCol = colName;
-              const data = snap.data();
-              const records = data?.records || {};
-              try {
-                localStorage.setItem(cacheKey, JSON.stringify(records));
-              } catch (e) {}
-              callback(records);
-            } else if (!activeCol && index < collectionsToTry.length - 1) {
-              trySubscribe(index + 1);
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          const records = {};
+          snap.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data && data.studentId) {
+              records[data.studentId] = data;
             }
-          },
-          (err) => {
-            console.warn(`Fee listener error (${colName}/${docId}):`, err?.code, err?.message);
-            if (!activeCol && index < collectionsToTry.length - 1) {
-              trySubscribe(index + 1);
-            }
+          });
+          // Firebase is master: Always update localStorage cache with fresh server data
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(records));
+          } catch (e) {}
+          callback(records);
+        },
+        (err) => {
+          console.warn(`Fee records onSnapshot warning (/feeRecords):`, err?.code, err?.message);
+          if (!hasCached) {
+            callback({});
           }
-        );
-        unsubs.push(unsubDoc);
-
-        // B. Query collection where year and month match as secondary listener
-        try {
-          const q = query(
-            collection(db, colName),
-            where("year", "==", numYear),
-            where("month", "==", numMonth)
-          );
-          const unsubQuery = onSnapshot(
-            q,
-            (snap) => {
-              if (!snap.empty) {
-                const queryRecords = {};
-                snap.forEach((docSnap) => {
-                  const d = docSnap.data();
-                  if (d && d.studentId) {
-                    queryRecords[d.studentId] = d;
-                  } else if (d && d.records) {
-                    Object.assign(queryRecords, d.records);
-                  }
-                });
-                if (Object.keys(queryRecords).length > 0) {
-                  activeCol = colName;
-                  try {
-                    const existingCache = JSON.parse(localStorage.getItem(cacheKey) || "{}");
-                    const merged = { ...existingCache, ...queryRecords };
-                    localStorage.setItem(cacheKey, JSON.stringify(merged));
-                    callback(merged);
-                  } catch (e) {
-                    callback(queryRecords);
-                  }
-                }
-              }
-            },
-            () => {}
-          );
-          unsubs.push(unsubQuery);
-        } catch (qErr) {}
-
-      } catch (err) {
-        console.warn(`Fee subscription error (${colName}):`, err);
-        if (!activeCol && index < collectionsToTry.length - 1) {
-          trySubscribe(index + 1);
         }
-      }
-    };
+      );
 
-    trySubscribe(0);
-
-    return () => {
-      unsubs.forEach((fn) => {
-        if (typeof fn === "function") fn();
-      });
-    };
+      return unsub;
+    } catch (err) {
+      console.warn("Failed to subscribe to /feeRecords:", err);
+      if (!hasCached) callback({});
+      return () => {};
+    }
   },
 
   /**
@@ -143,49 +148,29 @@ export const feeService = {
   async getFeeRecords(year, month) {
     const numYear = Number(year);
     const numMonth = Number(month);
-    const docId = this.getDocId(numYear, numMonth);
     const cacheKey = this.getCacheKey(numYear, numMonth);
 
     if (isFirebaseConfigured && db) {
-      const collectionsToTry = ["history", "workout_logs", "workouts", "feeRecords", "fee_records", "fees"];
-      for (const colName of collectionsToTry) {
+      try {
+        const q = query(
+          collection(db, "feeRecords"),
+          where("year", "==", numYear),
+          where("month", "==", numMonth)
+        );
+        const qSnap = await getDocs(q);
+        const records = {};
+        qSnap.forEach(docSnap => {
+          const d = docSnap.data();
+          if (d && d.studentId) {
+            records[d.studentId] = d;
+          }
+        });
         try {
-          // 1. Try single monthly doc
-          const snap = await getDoc(doc(db, colName, docId));
-          if (snap.exists()) {
-            const data = snap.data();
-            const records = data?.records || {};
-            try {
-              localStorage.setItem(cacheKey, JSON.stringify(records));
-            } catch (e) {}
-            return records;
-          }
-
-          // 2. Try collection query
-          const q = query(
-            collection(db, colName),
-            where("year", "==", numYear),
-            where("month", "==", numMonth)
-          );
-          const qSnap = await getDocs(q);
-          if (!qSnap.empty) {
-            const records = {};
-            qSnap.forEach(docSnap => {
-              const d = docSnap.data();
-              if (d && d.studentId) {
-                records[d.studentId] = d;
-              } else if (d && d.records) {
-                Object.assign(records, d.records);
-              }
-            });
-            try {
-              localStorage.setItem(cacheKey, JSON.stringify(records));
-            } catch (e) {}
-            return records;
-          }
-        } catch (e) {
-          console.warn(`Fee records fetch warning (${colName}):`, e?.code, e?.message);
-        }
+          localStorage.setItem(cacheKey, JSON.stringify(records));
+        } catch (e) {}
+        return records;
+      } catch (e) {
+        console.warn(`Fee records fetch warning (/feeRecords):`, e?.code, e?.message);
       }
     }
 
@@ -204,67 +189,41 @@ export const feeService = {
     const { studentId, year, month } = record;
     const numYear = Number(year);
     const numMonth = Number(month);
-    const monthStr = String(numMonth).padStart(2, "0");
-    const singleDocId = `fee_${studentId}_${numYear}_${monthStr}`;
-    const monthlyDocId = this.getDocId(numYear, numMonth);
+    const docId = this.getDocId(studentId, numYear, numMonth);
     const cacheKey = this.getCacheKey(numYear, numMonth);
     const trainerUid = auth?.currentUser?.uid || null;
 
     const fullRecord = JSON.parse(JSON.stringify({
-      ...record,
-      id: singleDocId,
+      id: docId,
       studentId,
+      studentName: record.studentName || "Student",
+      chapter: record.chapter || "Nedumangad",
       year: numYear,
       month: numMonth,
-      type: "fee_record",
+      status: record.status || "Pending",
+      amount: record.status === "Paid" ? (parseFloat(record.amount) || 0) : 0,
+      paymentMethod: record.status === "Paid" ? (record.paymentMethod || "UPI") : "Other",
+      paymentDate: record.status === "Paid" ? (record.paymentDate || new Date().toISOString().split("T")[0]) : "-",
+      note: record.note || "",
       updatedBy: trainerUid || "Trainer",
       updatedAt: new Date().toISOString()
     }));
 
-    // Update Local Storage Cache immediately for 0ms UI responsiveness
+    // Update Local Storage Cache for instant UI feedback
     const localMap = JSON.parse(localStorage.getItem(cacheKey) || "{}");
     localMap[studentId] = fullRecord;
     try {
       localStorage.setItem(cacheKey, JSON.stringify(localMap));
     } catch (e) {}
 
+    // Save to /feeRecords ONLY
     if (isFirebaseConfigured && db) {
-      const collectionsToTry = ["history", "workout_logs", "workouts", "feeRecords", "fee_records", "fees"];
-      let saved = false;
-      let lastErr = null;
-
-      for (const colName of collectionsToTry) {
-        try {
-          // A. Write individual student record
-          await setDoc(doc(db, colName, singleDocId), fullRecord, { merge: true });
-
-          // B. Write to monthly aggregated doc so listeners on all other devices update real-time
-          const monthlyPayload = {
-            id: monthlyDocId,
-            year: numYear,
-            month: numMonth,
-            type: "monthly_fee_summary",
-            records: {
-              [studentId]: fullRecord
-            },
-            updatedAt: new Date().toISOString()
-          };
-          await setDoc(doc(db, colName, monthlyDocId), monthlyPayload, { merge: true });
-
-          console.log(`✓ Fee record successfully written to Firestore path /${colName}/${monthlyDocId}`);
-          saved = true;
-          break;
-        } catch (e) {
-          console.error(`Fee record write to /${colName} failed:`, e?.code, e?.message);
-          lastErr = e;
-        }
-      }
-
-      if (!saved) {
-        console.error("All Firestore write attempts for fee record failed:", lastErr);
-        const errToThrow = new Error(lastErr?.message || lastErr?.code || "fee-save-failed");
-        errToThrow.code = lastErr?.code || "fee-save-failed";
-        throw errToThrow;
+      try {
+        await setDoc(doc(db, "feeRecords", docId), fullRecord, { merge: true });
+        console.log(`✓ Fee record written to Firestore path /feeRecords/${docId}`);
+      } catch (e) {
+        console.error(`Fee record write to /feeRecords/${docId} failed:`, e?.code, e?.message);
+        throw e;
       }
     }
 

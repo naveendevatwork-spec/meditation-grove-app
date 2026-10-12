@@ -14,21 +14,24 @@ export const studentService = {
 
     if (isFirebaseConfigured) {
       const chapterVal = profile.chapter || null;
+      const phoneVal = profile.phone || null;
 
-      // 1. Update /students/{uid} with profile & chapter
+      // 1. Update /students/{uid} with profile, chapter & phone
       const studentDocRef = doc(db, "students", uid);
       await setDoc(studentDocRef, {
         uid,
         chapter: chapterVal,
+        phone: phoneVal,
         profile,
         updatedAt: serverTimestamp()
       }, { merge: true }).catch(err => console.warn("Firestore setDoc /students profile error:", err));
 
-      // 2. Update /users/{uid} with profile & chapter
+      // 2. Update /users/{uid} with profile, chapter & phone
       const userDocRef = doc(db, "users", uid);
       await setDoc(userDocRef, {
         uid,
         chapter: chapterVal,
+        phone: phoneVal,
         profile,
         updatedAt: serverTimestamp()
       }, { merge: true }).catch(err => console.warn("Firestore setDoc /users profile error:", err));
@@ -52,6 +55,7 @@ export const studentService = {
     }
     users[uid].profile = profile;
     users[uid].chapter = profile.chapter;
+    if (profile.phone) users[uid].phone = profile.phone;
     localStorage.setItem("mg_users", JSON.stringify(users));
 
     // Synchronize active session in localStorage
@@ -60,6 +64,7 @@ export const studentService = {
       if (activeSession && activeSession.uid === uid) {
         activeSession.profile = profile;
         activeSession.chapter = profile.chapter;
+        if (profile.phone) activeSession.phone = profile.phone;
         localStorage.setItem("mg_session", JSON.stringify(activeSession));
       }
     } catch (e) {}

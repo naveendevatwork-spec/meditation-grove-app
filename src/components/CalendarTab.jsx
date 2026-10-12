@@ -87,87 +87,180 @@ export const CalendarTab = ({ workouts = [], history = [], profile = {} }) => {
     });
   };
 
+  const goToToday = () => {
+    setCurrentDate(new Date());
+    setSelectedDateStr(todayStr);
+  };
+
   const selectedWorkouts = getSelectedDateWorkouts();
 
   return (
-    <div className="glass-card calendar-tab-card" style={{ padding: "20px" }}>
-      <div className="calendar-header-row" style={headerRow}>
-        <h2 style={{ fontSize: "1.3rem", display: "flex", alignItems: "center", gap: "8px", margin: 0, color: "#143e23", fontWeight: 800 }}>
-          <CalendarIcon size={22} style={{ color: "#143e23" }} /> Routine Calendar
-        </h2>
-        <div style={navButtons}>
-          <button onClick={prevMonth} style={iconBtn} aria-label="Previous Month"><ChevronLeft size={18} /></button>
-          <span style={monthLabel}>{monthNames[month]} {year}</span>
-          <button onClick={nextMonth} style={iconBtn} aria-label="Next Month"><ChevronRight size={18} /></button>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%" }}>
+      {/* ROUTINE CALENDAR CARD */}
+      <div 
+        className="glass-card calendar-tab-card" 
+        style={{ 
+          background: "#ffffff", 
+          borderRadius: "16px", 
+          border: "1px solid #edf2ee", 
+          padding: "12px 12px",
+          boxShadow: "0 2px 10px rgba(0, 0, 0, 0.02)",
+          width: "100%",
+          boxSizing: "border-box"
+        }}
+      >
+        {/* Header Row: Title on Left, Today Button on Right */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+          <h2 style={{ fontSize: "1.1rem", display: "flex", alignItems: "center", gap: "6px", margin: 0, color: "#0a3d25", fontWeight: 700, fontFamily: "'Playfair Display', serif" }}>
+            <CalendarIcon size={18} style={{ color: "#0a3d25" }} /> Routine Calendar
+          </h2>
+          <button 
+            onClick={goToToday} 
+            style={{
+              background: "#e8f8ee",
+              color: "#0a3d25",
+              border: "none",
+              borderRadius: "16px",
+              padding: "4px 14px",
+              fontSize: "0.78rem",
+              fontWeight: 700,
+              cursor: "pointer",
+              transition: "all 0.2s ease"
+            }}
+          >
+            Today
+          </button>
+        </div>
+
+        {/* Month Navigation Row: < Month Year > */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+          <button 
+            onClick={prevMonth} 
+            style={{
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+              borderRadius: "50%",
+              width: "32px",
+              height: "32px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              color: "#0a3d25"
+            }}
+            aria-label="Previous Month"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          
+          <span style={{ fontWeight: 700, fontSize: "1rem", color: "#0a3d25" }}>
+            {monthNames[month]} {year}
+          </span>
+          
+          <button 
+            onClick={nextMonth} 
+            style={{
+              background: "#ffffff",
+              border: "1px solid #e2e8f0",
+              borderRadius: "50%",
+              width: "32px",
+              height: "32px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              color: "#0a3d25"
+            }}
+            aria-label="Next Month"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+
+        {/* Weekday Names Header Grid (7 equal columns) */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "4px", marginBottom: "6px", textAlign: "center" }}>
+          {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map(day => (
+            <div key={day} style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", color: "#64748b" }}>
+              {day}
+            </div>
+          ))}
+        </div>
+
+        {/* Days Grid (7 equal columns) */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: "4px" }}>
+          {calendarCells.map((dayNum, cellIdx) => {
+            if (dayNum === null) {
+              return (
+                <div 
+                  key={`empty-${cellIdx}`} 
+                  style={{ 
+                    height: "38px", 
+                    background: "#f8faf9", 
+                    borderRadius: "10px", 
+                    border: "1px solid #f1f5f9" 
+                  }} 
+                />
+              );
+            }
+
+            const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+            const isSelected = dayStr === selectedDateStr;
+            const isToday = dayStr === todayStr;
+            const status = getDateStatus(dayStr);
+
+            return (
+              <div
+                key={`day-${dayNum}`}
+                onClick={() => setSelectedDateStr(dayStr)}
+                style={{
+                  height: "38px",
+                  borderRadius: "10px",
+                  border: isSelected ? "1px solid #0a3d25" : isToday ? "1.5px solid #4ade80" : "1px solid #e2e8f0",
+                  background: isSelected ? "#0a3d25" : isToday ? "#f0fdf4" : "#ffffff",
+                  color: isSelected ? "#ffffff" : "#0f172a",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  fontWeight: isSelected ? 700 : 500,
+                  fontSize: "0.88rem",
+                  position: "relative",
+                  transition: "all 0.15s ease"
+                }}
+              >
+                <span>{dayNum}</span>
+
+                {/* Status Dot Indicators */}
+                {(status.hasCompleted || status.hasMissed) && (
+                  <div style={{ display: "flex", gap: "3px", position: "absolute", bottom: "3px" }}>
+                    {status.hasCompleted && (
+                      <span style={{ width: "5px", height: "5px", borderRadius: "50%", background: isSelected ? "#86efac" : "#22c55e" }} />
+                    )}
+                    {status.hasMissed && (
+                      <span style={{ width: "5px", height: "5px", borderRadius: "50%", background: isSelected ? "#fca5a5" : "#ef4444" }} />
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Weekdays names grid */}
-      <div className="calendar-weekdays-grid" style={weekdaysGrid}>
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
-          <div key={day} style={weekdayHeader}>{day}</div>
-        ))}
-      </div>
+      {/* DAILY WORKOUT HISTORY SECTION HEADING */}
+      <div style={{ marginTop: "4px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%" }}>
+          <Dumbbell size={20} style={{ color: "#0a3d25", flexShrink: 0 }} />
+          <h3 style={{ fontSize: "1.15rem", fontWeight: 700, color: "#0a3d25", margin: 0, fontFamily: "'Playfair Display', serif", whiteSpace: "nowrap" }}>
+            Daily Workout History
+          </h3>
+          <div style={{ flex: 1, height: "1px", background: "#e2e8f0", marginLeft: "6px" }} />
+        </div>
 
-      {/* Days grid */}
-      <div className="calendar-days-grid" style={daysGrid}>
-        {calendarCells.map((dayNum, cellIdx) => {
-          if (dayNum === null) {
-            return <div key={`empty-${cellIdx}`} className="calendar-empty-cell" style={emptyCell}></div>;
-          }
-
-          const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
-          const isSelected = dayStr === selectedDateStr;
-          const isToday = dayStr === todayStr;
-          const status = getDateStatus(dayStr);
-
-          return (
-            <div
-              key={`day-${dayNum}`}
-              onClick={() => setSelectedDateStr(dayStr)}
-              className={`calendar-day-cell ${isSelected ? "selected-day" : ""}`}
-              style={{
-                ...dayCell,
-                background: isSelected ? "#143e23" : isToday ? "#f0fdf4" : "#ffffff",
-                borderColor: isSelected ? "#143e23" : isToday ? "#86efac" : "#e2e8f0",
-                color: isSelected ? "#ffffff" : "#0f172a"
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-                <span style={{ fontWeight: 700, fontSize: "0.9rem" }}>{dayNum}</span>
-                {isToday && !isSelected && (
-                  <span style={{ fontSize: "0.6rem", background: "#86efac", color: "#143e23", padding: "1px 4px", borderRadius: "4px", fontWeight: 700 }}>
-                    Today
-                  </span>
-                )}
-              </div>
-              
-              {/* Dot Indicators */}
-              <div style={indicatorsRow}>
-                {status.hasCompleted && (
-                  <span style={{ ...completedDot, background: isSelected ? "#86efac" : "#2E7D32" }} title="Workout Completed"></span>
-                )}
-                {status.hasMissed && (
-                  <span style={{ ...skippedDot, background: isSelected ? "#fca5a5" : "#C62828" }} title="Workout Missed"></span>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Selected day report detailed panel below - RESTRICTED TO DAILY WORKOUT HISTORY ONLY */}
-      <div style={detailsBox}>
-        <h3 style={{ fontSize: "1.05rem", borderBottom: "1.5px solid var(--border-color)", paddingBottom: "10px", marginBottom: "14px", color: "#143e23", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
-          <Dumbbell size={18} style={{ color: "#143e23" }} /> Daily Workout History
-        </h3>
-
-        {selectedWorkouts.length === 0 ? (
-          <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", fontStyle: "italic", margin: "10px 0" }}>
-            No assigned or completed workouts recorded for this date.
-          </p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        {/* Selected date workout cards if any exist */}
+        {selectedWorkouts.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "14px" }}>
             {selectedWorkouts.map(w => {
               const isCompleted = w.completed || w.status === "completed";
               const isSkipped = w.skipped || w.status === "skipped";

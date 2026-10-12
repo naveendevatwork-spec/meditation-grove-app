@@ -72,12 +72,12 @@ export const BiometricsTab = ({ profile, onSave }) => {
   };
 
   return (
-    <div className="glass-card" style={{ padding: "30px" }}>
-      <h2 style={{ fontSize: "1.5rem", marginBottom: "10px", display: "flex", alignItems: "center", gap: "10px" }}>
-        <Activity size={24} style={{ color: "var(--primary-color)" }} /> My Biometrics & Medical Intake
+    <div className="glass-card" style={{ padding: "24px 20px" }}>
+      <h2 style={{ fontSize: "clamp(1.25rem, 4.8vw, 1.45rem)", whiteSpace: "nowrap", marginBottom: "6px", display: "flex", alignItems: "center", gap: "10px" }}>
+        <Activity size={24} style={{ color: "var(--primary-color)" }} /> My Biometrics
       </h2>
-      <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", marginBottom: "25px" }}>
-        Log key metabolic readings, injuries, allergies and goals here to updates your BMI recommendations.
+      <p style={{ color: "var(--muted-text)", fontSize: "0.9rem", marginBottom: "20px" }}>
+        Track your key health measurements and wellness details.
       </p>
 
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "20px" }}>

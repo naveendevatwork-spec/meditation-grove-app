@@ -292,13 +292,16 @@ export const Navbar = () => {
         <header 
           className="student-mobile-header"
           style={{ 
-            height: "64px", 
+            height: "calc(64px + max(env(safe-area-inset-top, 0px), 28px))", 
+            paddingTop: "max(env(safe-area-inset-top, 0px), 28px)",
             width: "100%", 
             flexShrink: 0, 
             zIndex: 50, 
             background: "#ffffff", 
             borderBottom: "1px solid #e2e8f0", 
-            padding: "0px 16px",
+            paddingLeft: "16px",
+            paddingRight: "16px",
+            paddingBottom: "0px",
             alignItems: "center",
             justifyContent: "space-between",
             boxSizing: "border-box"
@@ -379,7 +382,10 @@ export const Navbar = () => {
                 maxWidth: "82vw",
                 height: "100%",
                 background: "#ffffff",
-                padding: "20px 16px",
+                paddingTop: "calc(16px + max(env(safe-area-inset-top, 0px), 28px))",
+                paddingLeft: "16px",
+                paddingRight: "16px",
+                paddingBottom: "20px",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
@@ -632,7 +638,10 @@ export const Navbar = () => {
               maxWidth: "85vw",
               height: "100%",
               background: "#ffffff",
-              padding: "24px 20px",
+              paddingTop: "calc(16px + max(env(safe-area-inset-top, 0px), 28px))",
+              paddingLeft: "20px",
+              paddingRight: "20px",
+              paddingBottom: "24px",
               display: "flex",
               flexDirection: "column",
               justifyContent: "space-between",
@@ -715,7 +724,7 @@ export const Navbar = () => {
                     }}
                   >
                     <Users size={19} style={{ color: location.pathname === "/trainer" && activeTab === "students" ? "#143e23" : "#64748b" }} />
-                    <span>Trainer Control Desk</span>
+                    <span>Trainer Dashboard</span>
                   </button>
 
                   <button
