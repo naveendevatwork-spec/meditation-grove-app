@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { dataService } from "../services/dataService";
-import { isFirebaseConfigured } from "../services/firebase";
+import { isFirebaseConfigured, activeProjectId } from "../services/firebase";
 
 const AuthContext = createContext(null);
 
@@ -8,6 +8,10 @@ export const AuthProvider = ({ children }) => {
   // Synchronous session initialization for instant 0ms app start
   const getInitialUser = () => {
     try {
+      const storedProject = localStorage.getItem("mg_active_project_id");
+      if (storedProject && storedProject !== activeProjectId) {
+        return null;
+      }
       const savedSession = localStorage.getItem("mg_session");
       if (savedSession) {
         const sUser = JSON.parse(savedSession);
@@ -39,11 +43,10 @@ export const AuthProvider = ({ children }) => {
               localStorage.setItem("mg_users", JSON.stringify(users));
             } catch (e) {}
           } else {
-            // Only clear state if session was explicitly removed by user-initiated logout
-            const savedSession = localStorage.getItem("mg_session");
-            if (!savedSession) {
-              setCurrentUser(null);
-            }
+            // Firebase Authentication is the sole authority:
+            // When Firebase reports no authenticated user, immediately clear React state & cache
+            setCurrentUser(null);
+            localStorage.removeItem("mg_session");
           }
         });
       } catch (e) {

@@ -1,15 +1,43 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { getFirestore, collection, getDocs, doc, deleteDoc, writeBatch } from "firebase/firestore";
 
+// Parse .env dynamically without hardcoding credentials
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const envPath = path.resolve(__dirname, ".env");
+const envConfig = {};
+
+if (fs.existsSync(envPath)) {
+  const envContent = fs.readFileSync(envPath, "utf-8");
+  envContent.split(/\r?\n/).forEach(line => {
+    const trimmed = line.trim();
+    if (trimmed && !trimmed.startsWith("#")) {
+      const eqIdx = trimmed.indexOf("=");
+      if (eqIdx !== -1) {
+        const k = trimmed.substring(0, eqIdx).trim();
+        const v = trimmed.substring(eqIdx + 1).trim().replace(/^["']|["']$/g, "");
+        envConfig[k] = v;
+      }
+    }
+  });
+}
+
 const firebaseConfig = {
-  apiKey: "AIzaSyALm0Gqbm-eJ-xgQhmFrLBphNVFX06TaYg",
-  authDomain: "the-meditation-grove.firebaseapp.com",
-  projectId: "the-meditation-grove",
-  storageBucket: "the-meditation-grove.firebasestorage.app",
-  messagingSenderId: "1061014637967",
-  appId: "1:1061014637967:web:954c77a866fc39fe308ffa"
+  apiKey: process.env.VITE_FIREBASE_API_KEY || envConfig.VITE_FIREBASE_API_KEY,
+  authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || envConfig.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.VITE_FIREBASE_PROJECT_ID || envConfig.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || envConfig.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || envConfig.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.VITE_FIREBASE_APP_ID || envConfig.VITE_FIREBASE_APP_ID
 };
+
+if (!firebaseConfig.projectId || !firebaseConfig.apiKey) {
+  console.error("❌ Error: Firebase configuration not found in environment or .env file.");
+  process.exit(1);
+}
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
