@@ -4,6 +4,7 @@ import {
   getDocsFromServer, 
   doc, 
   setDoc, 
+  deleteDoc,
   updateDoc, 
   query, 
   where, 
@@ -18,15 +19,21 @@ export const trainerService = {
   getCachedStudents(trainerId = null) {
     try {
       const key = `mg_trainer_students_${trainerId || "all"}`;
-      const cached = localStorage.getItem(key);
+      let cached = localStorage.getItem(key);
+      if (!cached) {
+        cached = localStorage.getItem("mg_trainer_students_all");
+      }
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-      const fallback = localStorage.getItem("mg_trainer_students_all");
-      if (fallback) {
-        const parsedFallback = JSON.parse(fallback);
-        if (Array.isArray(parsedFallback) && parsedFallback.length > 0) return parsedFallback;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Strictly filter out any trainer records from local cache
+          return parsed.filter(s => {
+            const role = (s.role || "").toLowerCase().trim();
+            if (role === "trainer" || role === "admin" || s.removed || role === "removed_student") return false;
+            if (trainerId && (s.uid === trainerId || s.id === trainerId)) return false;
+            return true;
+          });
+        }
       }
     } catch (e) {
       console.warn("Local storage getCachedStudents warning:", e);
@@ -37,14 +44,58 @@ export const trainerService = {
   // Fetch all students belonging to a trainer or general student list
   async getStudentsForTrainer(trainerId = null, forceServer = false) {
     const studentMap = new Map();
+    const trainerUids = new Set();
+    const trainerEmails = new Set();
+
+    if (trainerId) {
+      trainerUids.add(trainerId);
+    }
+
+    // Step 0: Authoritative query on /trainers collection to build a strict trainer exclusion list
+    if (isFirebaseConfigured) {
+      try {
+        const trainersRef = collection(db, "trainers");
+        const trainersSnap = forceServer
+          ? await getDocsFromServer(trainersRef).catch(() => getDocs(trainersRef))
+          : await getDocs(trainersRef);
+
+        for (const tdoc of trainersSnap.docs) {
+          trainerUids.add(tdoc.id);
+          const tdata = tdoc.data();
+          if (tdata?.uid) trainerUids.add(tdata.uid);
+          if (tdata?.email) trainerEmails.add(tdata.email.toLowerCase().trim());
+        }
+      } catch (e) {
+        console.warn("Firestore query /trainers error:", e);
+      }
+    }
 
     const addOrMergeStudent = (uid, data) => {
       if (!uid || !data) return;
       const emailLower = (data.email || "").toLowerCase().trim();
       const role = (data.role || "student").toLowerCase().trim();
 
-      // Skip explicit trainer/admin roles or removed status
-      if (role === "trainer" || role === "admin" || data.removed || role === "removed_student") return;
+      // Strictly exclude any trainer UID, trainer email, or explicit trainer/admin role
+      if (
+        trainerUids.has(uid) ||
+        (emailLower && trainerEmails.has(emailLower)) ||
+        (trainerId && (uid === trainerId)) ||
+        role === "trainer" ||
+        role === "admin" ||
+        data.removed ||
+        role === "removed_student"
+      ) {
+        // If this trainer was previously inserted in studentMap, purge them immediately
+        studentMap.delete(uid);
+        if (emailLower) {
+          for (const [k, v] of studentMap.entries()) {
+            if ((v.email || "").toLowerCase().trim() === emailLower) {
+              studentMap.delete(k);
+            }
+          }
+        }
+        return;
+      }
 
       // Find if we already have this student by UID or email
       let existingKey = uid;
@@ -87,8 +138,17 @@ export const trainerService = {
 
         for (const sdoc of snapshot.docs) {
           const sdata = sdoc.data();
+          const docId = sdoc.id;
+          const sUid = sdata?.uid || docId;
+          const sEmail = (sdata?.email || "").toLowerCase().trim();
+
+          // Exclude any document that belongs to a verified trainer without deleting from database
+          if (trainerUids.has(sUid) || trainerUids.has(docId) || (sEmail && trainerEmails.has(sEmail))) {
+            continue;
+          }
+
           if (sdata) {
-            addOrMergeStudent(sdata.uid || sdoc.id, sdata);
+            addOrMergeStudent(sUid, sdata);
           }
         }
       } catch (e) {
@@ -104,8 +164,20 @@ export const trainerService = {
 
         for (const udoc of userSnap.docs) {
           const udata = udoc.data();
+          const uId = udoc.id;
+          const uRole = (udata?.role || "").toLowerCase().trim();
+          const uEmail = (udata?.email || "").toLowerCase().trim();
+
+          // If the user document indicates a trainer, ensure they are registered in trainer set and skipped
+          if (uRole === "trainer" || uRole === "admin" || trainerUids.has(uId) || (uEmail && trainerEmails.has(uEmail))) {
+            trainerUids.add(uId);
+            if (uEmail) trainerEmails.add(uEmail);
+            studentMap.delete(uId);
+            continue;
+          }
+
           if (udata) {
-            addOrMergeStudent(udata.uid || udoc.id, udata);
+            addOrMergeStudent(udata.uid || uId, udata);
           }
         }
       } catch (e) {
@@ -127,7 +199,17 @@ export const trainerService = {
       }
     }
 
-    const studentList = Array.from(studentMap.values());
+    // Final authoritative filter to guarantee NO trainer is in the output list
+    const studentList = Array.from(studentMap.values()).filter(student => {
+      const sid = student.uid || student.id;
+      const semail = (student.email || "").toLowerCase().trim();
+      const srole = (student.role || "").toLowerCase().trim();
+      if (trainerUids.has(sid)) return false;
+      if (semail && trainerEmails.has(semail)) return false;
+      if (trainerId && sid === trainerId) return false;
+      if (srole === "trainer" || srole === "admin" || student.removed || srole === "removed_student") return false;
+      return true;
+    });
     
     // Parallelize student workout fetching for high performance background updates
     await Promise.all(
@@ -148,7 +230,7 @@ export const trainerService = {
       })
     );
 
-    // Save updated student list to local storage cache
+    // Save clean student list to local storage cache
     try {
       const key = `mg_trainer_students_${trainerId || "all"}`;
       localStorage.setItem(key, JSON.stringify(studentList));
@@ -162,7 +244,7 @@ export const trainerService = {
     return this.getStudentsForTrainer(null, forceServer);
   },
 
-  // Active listener for trainer students
+  // Active listener for trainer students with debounced execution
   subscribeToStudents(trainerId, callback) {
     let cb = callback;
     let tId = trainerId;
@@ -189,42 +271,44 @@ export const trainerService = {
     if (!isFirebaseConfigured) return () => {};
 
     try {
+      let debounceTimer = null;
+      const debouncedRefresh = (force = false) => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(async () => {
+          const updated = await this.getStudentsForTrainer(tId, force).catch(() => []);
+          cb(updated);
+        }, 250);
+      };
+
       const unsubUsers = onSnapshot(
         collection(db, "users"),
-        async () => {
-          const updated = await this.getStudentsForTrainer(tId, true).catch(() => []);
-          cb(updated);
-        },
-        (err) => {
-          console.warn("onSnapshot users warning:", err?.message || err);
-        }
+        () => debouncedRefresh(true),
+        (err) => console.warn("onSnapshot users warning:", err?.message || err)
       );
 
       const unsubStudents = onSnapshot(
         collection(db, "students"),
-        async () => {
-          const updated = await this.getStudentsForTrainer(tId, true).catch(() => []);
-          cb(updated);
-        },
-        (err) => {
-          console.warn("onSnapshot students warning:", err?.message || err);
-        }
+        () => debouncedRefresh(true),
+        (err) => console.warn("onSnapshot students warning:", err?.message || err)
+      );
+
+      const unsubTrainers = onSnapshot(
+        collection(db, "trainers"),
+        () => debouncedRefresh(true),
+        (err) => console.warn("onSnapshot trainers warning:", err?.message || err)
       );
 
       const unsubWorkouts = onSnapshot(
         collection(db, "workouts"),
-        async () => {
-          const updated = await this.getStudentsForTrainer(tId, false).catch(() => []);
-          cb(updated);
-        },
-        (err) => {
-          console.warn("onSnapshot workouts warning:", err?.message || err);
-        }
+        () => debouncedRefresh(false),
+        (err) => console.warn("onSnapshot workouts warning:", err?.message || err)
       );
 
       return () => {
+        if (debounceTimer) clearTimeout(debounceTimer);
         unsubUsers();
         unsubStudents();
+        unsubTrainers();
         unsubWorkouts();
       };
     } catch (e) {

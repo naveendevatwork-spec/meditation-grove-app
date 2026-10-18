@@ -1,0 +1,90 @@
+// ============================================================================
+// THE MEDITATION GROVE — MINIMAL FIRESTORE SECURITY RULES FOR WORKOUT MODULE
+// ============================================================================
+//
+// DIAGNOSTIC SUMMARY:
+// In the current Firebase project (the-meditation-grove-457b0), Cloud Firestore
+// security rules enforce access checks based on authenticated users and role
+// membership verified via /trainers/{uid}.
+//
+// Collections /workouts and /workout_logs are ALREADY permitted in production:
+//   - Trainers (present in /trainers) can create, query, and manage /workouts.
+//   - Students can read /workouts assigned to their studentId.
+//   - Completions recorded in /workout_logs are fully permitted for both
+//     trainers and students.
+//
+// The application now natively persists Date-Range Workout Plans in /workouts
+// (with type: "date_range_plan" and isPlan: true) and completions in
+// /workout_logs (with type: "date_range_completion").
+//
+// OPTIONAL CONSOLE CONFIGURATION:
+// If you also wish to store plans in an isolated /workoutPlans collection
+// and completions in an isolated /workoutCompletions collection, add the
+// following rules to your Firebase Console Firestore Rules:
+//
+// ----------------------------------------------------------------------------
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isTrainer() {
+      return isAuthenticated() && (
+        exists(/databases/$(database)/documents/trainers/$(request.auth.uid)) ||
+        request.auth.token.role == 'trainer'
+      );
+    }
+    
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // 1. Workout Plans Rules
+    match /workoutPlans/{planId} {
+      // Trainers can read plans they manage; students can read plans assigned to them
+      allow read: if isAuthenticated() && (
+        isTrainer() ||
+        resource.data.studentId == request.auth.uid ||
+        resource.data.trainerId == request.auth.uid
+      );
+      
+      // Only authorized trainers can create, update, or delete workout plans
+      allow create: if isTrainer() && (
+        request.resource.data.trainerId == request.auth.uid ||
+        request.resource.data.createdBy == request.auth.uid
+      );
+      
+      allow update, delete: if isTrainer() && (
+        resource.data.trainerId == request.auth.uid ||
+        resource.data.createdBy == request.auth.uid
+      );
+    }
+
+    // 2. Workout Completions Rules
+    match /workoutCompletions/{completionId} {
+      // Students can read their own completions; trainers can read completions for their students
+      allow read: if isAuthenticated() && (
+        isTrainer() ||
+        resource.data.studentId == request.auth.uid ||
+        resource.data.trainerId == request.auth.uid
+      );
+      
+      // Students can mark their own workouts complete; trainers can record student completions
+      allow create, update: if isAuthenticated() && (
+        request.resource.data.studentId == request.auth.uid ||
+        isTrainer()
+      );
+      
+      // Deletions are restricted to authorized trainers
+      allow delete: if isTrainer();
+    }
+
+    // Existing collections: /workouts, /workout_logs, /users, /students,
+    // /trainers, /classAttendance, /feeRecords remain protected and unchanged.
+  }
+}

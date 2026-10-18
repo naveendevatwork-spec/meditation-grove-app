@@ -1,5 +1,6 @@
 import { auth, db, isFirebaseConfigured } from "./firebase";
 import { attendanceService } from "./attendanceService";
+import { planService } from "./workoutPlanService";
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -293,6 +294,10 @@ export const dataService = {
     return trainerService.getCachedStudents(trainerId);
   },
 
+  async getStudentsForTrainer(trainerId = null, forceServer = false) {
+    return trainerService.getStudentsForTrainer(trainerId, forceServer);
+  },
+
   async getAllStudents(forceServer = false) {
     return trainerService.getStudentsForTrainer(null, forceServer);
   },
@@ -321,7 +326,9 @@ export const dataService = {
         const querySnapshot = forceServer 
           ? await getDocsFromServer(q).catch(() => getDocs(q))
           : await getDocs(q);
-        remoteWorkouts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        remoteWorkouts = querySnapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() }))
+          .filter(w => !w.isPlan && w.type !== "date_range_plan");
       } catch (err) {
         console.warn("Firestore getDocs /workouts warning:", err);
       }
@@ -402,7 +409,9 @@ export const dataService = {
       const unsubscribe = onSnapshot(
         q,
         (snapshot) => {
-          const freshWorkouts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          const freshWorkouts = snapshot.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }))
+            .filter(w => !w.isPlan && w.type !== "date_range_plan");
           // Merge with local storage cache so offline or newly updated workouts are preserved
           const localWorkouts = JSON.parse(localStorage.getItem("mg_workouts") || "[]").filter(w => w && w.studentId === studentId);
           const mergedMap = new Map();
@@ -803,6 +812,32 @@ export const dataService = {
     }
   },
 
+  // Seed default exercise library to Firestore if empty
+  async seedExercisesToFirestore() {
+    if (!isFirebaseConfigured || !db) return { success: false, message: "Firebase not configured" };
+    try {
+      const snap = await getDocs(collection(db, "exercises"));
+      if (snap.size > 0) {
+        return { success: true, count: snap.size, message: "Exercises collection already populated" };
+      }
+      let count = 0;
+      for (let i = 0; i < DEFAULT_EXERCISES.length; i += 400) {
+        const batch = writeBatch(db);
+        const chunk = DEFAULT_EXERCISES.slice(i, i + 400);
+        chunk.forEach(ex => {
+          const docRef = doc(db, "exercises", ex.id);
+          batch.set(docRef, ex);
+        });
+        await batch.commit();
+        count += chunk.length;
+      }
+      return { success: true, count, message: `Successfully seeded ${count} default exercises to Firestore` };
+    } catch (e) {
+      console.error("Failed to seed exercises to Firestore:", e);
+      return { success: false, error: e.message };
+    }
+  },
+
   // Alias so both addExercise and createExercise work
   async addExercise(exerciseData) {
     return this.createExercise(exerciseData);
@@ -1081,5 +1116,32 @@ export const dataService = {
 
   async saveClassAttendance(attendanceData) {
     return attendanceService.saveAttendance(attendanceData);
+  },
+
+  // Date-Range Workout Plan System (Delegates to unified planService)
+  planService,
+  async saveWorkoutPlan(plan) {
+    return planService.savePlan(plan);
+  },
+  async getWorkoutPlansForTrainer(trainerId) {
+    return planService.getPlansForTrainer(trainerId);
+  },
+  async getWorkoutPlansForStudent(studentId) {
+    return planService.getPlansForStudent(studentId);
+  },
+  subscribeToWorkoutPlansForTrainer(trainerId, callback) {
+    return planService.subscribeToTrainerPlans(trainerId, callback);
+  },
+  subscribeToWorkoutPlansForStudent(studentId, callback) {
+    return planService.subscribeToStudentPlans(studentId, callback);
+  },
+  async markWorkoutCompletions(records) {
+    return planService.markCompletions(records);
+  },
+  async getWorkoutCompletionsForStudent(studentId) {
+    return planService.getCompletionsForStudent(studentId);
+  },
+  subscribeToWorkoutCompletionsForStudent(studentId, callback) {
+    return planService.subscribeToStudentCompletions(studentId, callback);
   }
 };

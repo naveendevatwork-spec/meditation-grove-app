@@ -13,6 +13,8 @@ import { StudentDashboard } from "./pages/StudentDashboard";
 import { WorkoutDetail } from "./pages/WorkoutDetail";
 import { ProgressDashboard } from "./pages/ProgressDashboard";
 import { TrainerPortal } from "./pages/TrainerPortal";
+import { AssignWorkout } from "./pages/AssignWorkout";
+import { StudentReports } from "./pages/StudentReports";
 
 import { useLocation } from "react-router-dom";
 
@@ -210,6 +212,22 @@ const AppContent = () => {
                 <TrainerPortal />
               </TrainerRoute>
             } 
+          />
+          <Route
+            path="/trainer/assign-workout"
+            element={
+              <TrainerRoute>
+                <AssignWorkout />
+              </TrainerRoute>
+            }
+          />
+          <Route
+            path="/trainer/reports"
+            element={
+              <TrainerRoute>
+                <StudentReports />
+              </TrainerRoute>
+            }
           />
 
           {/* Fallback route */}

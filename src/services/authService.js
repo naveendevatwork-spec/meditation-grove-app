@@ -9,6 +9,12 @@ import {
   doc, 
   getDoc, 
   setDoc, 
+  deleteDoc,
+  collection,
+  query,
+  where,
+  getDocs,
+  updateDoc,
   serverTimestamp 
 } from "firebase/firestore";
 import { auth, db, isFirebaseConfigured } from "./firebase";
@@ -35,15 +41,9 @@ export const authService = {
         const firebaseUser = credential.user;
         userObj.uid = firebaseUser.uid;
 
-        try {
-          await sendEmailVerification(firebaseUser);
-        } catch (e) {
-          console.warn("Email verification link dispatch warning:", e);
-        }
-
         // Master User Document: /users/{uid}
         const userDocRef = doc(db, "users", firebaseUser.uid);
-        await setDoc(userDocRef, {
+        const setMasterDoc = setDoc(userDocRef, {
           uid: firebaseUser.uid,
           email: cleanEmail,
           fullName: fullName.trim(),
@@ -52,24 +52,13 @@ export const authService = {
           registrationCompleted: initialCompleted,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
-        }).catch(err => console.warn("Firestore setDoc /users error:", err));
+        });
 
         // Specialized Document based on Role
-        if (userRole === "student") {
-          const studentDocRef = doc(db, "students", firebaseUser.uid);
-          await setDoc(studentDocRef, {
-            uid: firebaseUser.uid,
-            email: cleanEmail,
-            fullName: fullName.trim(),
-            phone: phone.trim(),
-            trainerId: null,
-            registrationCompleted: false,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          }).catch(err => console.warn("Firestore setDoc /students error:", err));
-        } else {
+        let setRoleDoc;
+        if (userRole === "trainer") {
           const trainerDocRef = doc(db, "trainers", firebaseUser.uid);
-          await setDoc(trainerDocRef, {
+          setRoleDoc = setDoc(trainerDocRef, {
             uid: firebaseUser.uid,
             email: cleanEmail,
             fullName: fullName.trim(),
@@ -77,8 +66,62 @@ export const authService = {
             role: "trainer",
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
-          }).catch(err => console.warn("Firestore setDoc /trainers error:", err));
+          });
+        } else {
+          // Check if trainer had pre-invited or assigned workouts to this email prior to registration
+          let inheritedTrainerId = null;
+          try {
+            const preQuery = query(collection(db, "students"), where("email", "==", cleanEmail));
+            const preSnap = await getDocs(preQuery);
+            for (const pDoc of preSnap.docs) {
+              if (pDoc.id !== firebaseUser.uid) {
+                const pData = pDoc.data();
+                if (pData.trainerId) inheritedTrainerId = pData.trainerId;
+                
+                // Migrate any workouts assigned to the pre-invite synthetic ID to real UID
+                try {
+                  const wQuery = query(collection(db, "workouts"), where("studentId", "==", pDoc.id));
+                  const wSnap = await getDocs(wQuery);
+                  for (const wDoc of wSnap.docs) {
+                    await updateDoc(doc(db, "workouts", wDoc.id), {
+                      studentId: firebaseUser.uid,
+                      updatedAt: serverTimestamp()
+                    }).catch(() => {});
+                  }
+                } catch (we) {
+                  console.warn("Pre-assigned workouts migration warning:", we);
+                }
+
+                // Delete obsolete pre-invite placeholder
+                await deleteDoc(doc(db, "students", pDoc.id)).catch(() => {});
+                await deleteDoc(doc(db, "users", pDoc.id)).catch(() => {});
+              }
+            }
+          } catch (pe) {
+            console.warn("Pre-invite check warning:", pe);
+          }
+
+          const studentDocRef = doc(db, "students", firebaseUser.uid);
+          setRoleDoc = setDoc(studentDocRef, {
+            uid: firebaseUser.uid,
+            email: cleanEmail,
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+            role: "student",
+            trainerId: inheritedTrainerId || null,
+            registrationCompleted: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          }, { merge: true });
         }
+
+        // Establish core documents before auth state listeners or async actions proceed
+        await Promise.all([setMasterDoc, setRoleDoc]);
+
+        // Non-blocking verification link dispatch
+        sendEmailVerification(firebaseUser).catch(e => {
+          console.warn("Email verification link dispatch warning:", e);
+        });
       } catch (error) {
         console.error("AuthService Register Error:", error);
         throw error;
@@ -98,6 +141,32 @@ export const authService = {
     return { success: true, user: userObj };
   },
 
+  // Authoritative role resolution from Firestore records
+  async resolveUserRole(uid) {
+    if (!uid || !isFirebaseConfigured || !db) return { role: "student", isTrainer: false };
+    try {
+      const [trainerSnap, studentSnap, userSnap] = await Promise.all([
+        getDoc(doc(db, "trainers", uid)).catch(() => null),
+        getDoc(doc(db, "students", uid)).catch(() => null),
+        getDoc(doc(db, "users", uid)).catch(() => null)
+      ]);
+
+      if (trainerSnap && trainerSnap.exists()) {
+        return { role: "trainer", isTrainer: true, userData: userSnap?.exists() ? userSnap.data() : trainerSnap.data() };
+      }
+      if (studentSnap && studentSnap.exists()) {
+        return { role: "student", isTrainer: false, userData: userSnap?.exists() ? userSnap.data() : studentSnap.data() };
+      }
+      if (userSnap && userSnap.exists()) {
+        const uRole = userSnap.data()?.role === "trainer" ? "trainer" : "student";
+        return { role: uRole, isTrainer: uRole === "trainer", userData: userSnap.data() };
+      }
+    } catch (e) {
+      console.warn("Role resolution warning:", e);
+    }
+    return { role: "student", isTrainer: false, userData: null };
+  },
+
   // Login existing user
   async login(email, password) {
     if (!email || !password) throw new Error("auth/missing-credentials");
@@ -108,23 +177,29 @@ export const authService = {
         const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
         const firebaseUser = credential.user;
 
-        // Retrieve master user document
+        // Authoritatively resolve role from records
+        const { role, isTrainer, userData } = await this.resolveUserRole(firebaseUser.uid);
         const userDocRef = doc(db, "users", firebaseUser.uid);
-        const userSnap = await getDoc(userDocRef);
 
-        if (userSnap.exists()) {
-          const userData = userSnap.data();
-          return { success: true, user: userData };
+        if (userData) {
+          const finalUser = {
+            ...userData,
+            role,
+            registrationCompleted: isTrainer ? true : (userData.registrationCompleted || false)
+          };
+          if (userData.role !== role) {
+            await setDoc(userDocRef, { role, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+          }
+          return { success: true, user: finalUser };
         } else {
-          // Self-heal missing document
-          const defaultRole = cleanEmail.includes("trainer") ? "trainer" : "student";
+          // Self-heal user document with verified role
           const fallbackUserData = {
             uid: firebaseUser.uid,
             email: cleanEmail,
             fullName: firebaseUser.displayName || cleanEmail.split("@")[0],
             phone: "",
-            role: defaultRole,
-            registrationCompleted: defaultRole === "trainer",
+            role: role,
+            registrationCompleted: isTrainer,
             createdAt: new Date().toISOString()
           };
           await setDoc(userDocRef, fallbackUserData, { merge: true }).catch(() => {});
@@ -154,43 +229,52 @@ export const authService = {
     return { success: true };
   },
 
-  // Auth State Listener with automatic user document provisioning
+  // Auth State Listener with reliable, authoritative role resolution
   subscribeToAuth(onChange) {
     if (isFirebaseConfigured && auth) {
       return onAuthStateChanged(auth, async (firebaseUser) => {
         if (firebaseUser) {
           try {
-            const userDocRef = doc(db, "users", firebaseUser.uid);
-            let uDoc = await getDoc(userDocRef).catch(() => null);
+            let { role, isTrainer, userData } = await this.resolveUserRole(firebaseUser.uid);
 
-            if (uDoc && uDoc.exists()) {
-              onChange(uDoc.data());
+            if (!userData) {
+              // Wait briefly if registration write is in-flight
+              await new Promise(r => setTimeout(r, 350));
+              const retry = await this.resolveUserRole(firebaseUser.uid);
+              role = retry.role;
+              isTrainer = retry.isTrainer;
+              userData = retry.userData;
+            }
+
+            if (userData) {
+              onChange({
+                ...userData,
+                role,
+                registrationCompleted: isTrainer ? true : Boolean(userData.registrationCompleted)
+              });
             } else {
-              const trainerSnap = await getDoc(doc(db, "trainers", firebaseUser.uid)).catch(() => null);
-              const isTrainer = (trainerSnap && trainerSnap.exists()) || firebaseUser.email?.toLowerCase().includes("trainer") || firebaseUser.email?.toLowerCase().includes("admin");
-              const role = isTrainer ? "trainer" : "student";
-              const userData = {
+              const fallback = {
                 uid: firebaseUser.uid,
                 email: firebaseUser.email || "",
                 fullName: firebaseUser.displayName || (firebaseUser.email ? firebaseUser.email.split('@')[0] : "User"),
                 phone: "",
-                role: role,
+                role,
                 registrationCompleted: isTrainer,
                 createdAt: new Date().toISOString()
               };
-              await setDoc(userDocRef, userData, { merge: true }).catch(() => {});
-              onChange(userData);
+              const userDocRef = doc(db, "users", firebaseUser.uid);
+              await setDoc(userDocRef, fallback, { merge: true }).catch(() => {});
+              onChange(fallback);
             }
           } catch (e) {
-            const isTrainer = firebaseUser.email?.toLowerCase().includes("trainer") || firebaseUser.email?.toLowerCase().includes("admin");
-            const role = isTrainer ? "trainer" : "student";
+            console.warn("Auth listener role check error:", e);
             onChange({
               uid: firebaseUser.uid,
               email: firebaseUser.email || "",
               fullName: firebaseUser.displayName || "User",
               phone: "",
-              role: role,
-              registrationCompleted: isTrainer,
+              role: "student",
+              registrationCompleted: false,
               createdAt: new Date().toISOString()
             });
           }
@@ -204,3 +288,4 @@ export const authService = {
     }
   }
 };
+

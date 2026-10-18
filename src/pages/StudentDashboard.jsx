@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { dataService, getLocalTodayStr } from "../services/dataService";
+import { planService, formatDisplayDate, getDateRange, formatExerciseSummary } from "../services/workoutPlanService";
 import calendarRelaxImg from "../assets/calendar_relax.png";
 import workoutKnowledgeBase from "../db/workoutKnowledgeBase.json";
 import { LeftSidebar } from "../components/LeftSidebar";
@@ -40,6 +41,9 @@ export const StudentDashboard = () => {
   const [streak, setStreak] = useState({ currentStreak: 0, longestStreak: 0 });
   const [workouts, setWorkouts] = useState([]);
   const [history, setHistory] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [completions, setCompletions] = useState([]);
+  const [markingPlanId, setMarkingPlanId] = useState(null);
   
   // Modals / Guided breathing
   const [loading, setLoading] = useState(true);
@@ -256,8 +260,19 @@ export const StudentDashboard = () => {
       });
     }
 
+    // Attach active real-time Firestore listeners for date-range workout plans & completions
+    const unsubPlans = planService.subscribeToStudentPlans(currentUser.uid, (pList) => {
+      setPlans(pList || []);
+    });
+
+    const unsubCompletions = planService.subscribeToStudentCompletions(currentUser.uid, (cList) => {
+      setCompletions(cList || []);
+    });
+
     return () => {
       if (typeof unsubscribeWorkouts === "function") unsubscribeWorkouts();
+      if (typeof unsubPlans === "function") unsubPlans();
+      if (typeof unsubCompletions === "function") unsubCompletions();
     };
   }, [currentUser?.uid]);
 
@@ -485,6 +500,37 @@ export const StudentDashboard = () => {
     }
   };
 
+  const handleMarkPlanComplete = async (plan) => {
+    if (!currentUser?.uid || markingPlanId) return;
+    if (plan.studentId !== currentUser.uid) {
+      showToast("Unauthorized.");
+      return;
+    }
+    if (todayStr < plan.startDate || todayStr > plan.endDate) {
+      showToast("Today is not within the assigned workout dates.");
+      return;
+    }
+    setMarkingPlanId(plan.id);
+    try {
+      const records = (plan.exercises || []).map(ex => ({
+        planId: plan.id,
+        exerciseId: ex.exerciseId,
+        date: todayStr,
+        studentId: currentUser.uid,
+        completedBy: "student"
+      }));
+      await planService.markCompletions(records);
+      await dataService.incrementStreak(currentUser.uid).catch(() => {});
+      await updateHappiness(1, `Completed workout routine for ${todayStr}`);
+      showToast("Workout marked complete for today!");
+    } catch (err) {
+      console.error("Student completion error:", err);
+      showToast("Failed to mark workout complete.");
+    } finally {
+      setMarkingPlanId(null);
+    }
+  };
+
   const handleRedoWorkout = async (workout) => {
     if (window.confirm(`Would you like to redo this skipped workout "${workout.name}"?`)) {
       const updatedWorkout = {
@@ -664,9 +710,10 @@ export const StudentDashboard = () => {
 
   const activeAssignedWorkouts = (workouts || []).filter(w => !(w.completed || w.status === "completed"));
   const completedWorkoutsList = (workouts || []).filter(w => (w.completed || w.status === "completed") && isCompletedToday(w));
+  const todaysCompletionsList = (completions || []).filter(c => c.date === todayStr);
   const todaysWorkouts = [...activeAssignedWorkouts, ...completedWorkoutsList];
 
-  const completedCount = completedWorkoutsList.length;
+  const completedCount = completedWorkoutsList.length + todaysCompletionsList.length;
 
   const renderDashboardTab = () => {
     // Sparkline/LineChart data matching
@@ -848,7 +895,7 @@ export const StudentDashboard = () => {
             </h2>
 
             {/* WORKOUTS DISPLAY: EMPTY STATE OR SECTIONS */}
-            {activeAssignedWorkouts.length === 0 && completedWorkoutsList.length === 0 ? (
+            {plans.length === 0 && activeAssignedWorkouts.length === 0 && todaysCompletionsList.length === 0 && completedWorkoutsList.length === 0 ? (
               /* CUSTOM EMPTY STATE DESIGN (MATCHING REFERENCE IMAGE) */
               <div 
                 style={{
@@ -879,144 +926,134 @@ export const StudentDashboard = () => {
               </div>
             ) : (
               <>
-                {/* ASSIGNED WORKOUTS SECTION */}
-                {activeAssignedWorkouts.length > 0 && (
+                {/* ASSIGNED WORKOUT PLANS SECTION (DATE-RANGE PLANS) */}
+                {plans.length > 0 && (
                   <div style={{ marginBottom: "24px" }}>
                     <h3 style={{ fontSize: "1.05rem", fontWeight: "800", color: "#143e23", margin: "0 0 14px 0", fontFamily: "'Inter', sans-serif" }}>
                       Assigned Workouts
                     </h3>
 
                     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                      {activeAssignedWorkouts.map(w => {
-                        const isSkipped = w.skipped || w.status === "skipped";
+                      {plans.map(plan => {
+                        const inDateRange = plan.startDate && plan.endDate && todayStr >= plan.startDate && todayStr <= plan.endDate;
+                        const isUpcoming = plan.startDate && todayStr < plan.startDate;
+                        const isPast = plan.endDate && todayStr > plan.endDate;
+
+                        // Check if all exercises in this plan are marked completed for today
+                        const planExercises = plan.exercises || [];
+                        const isTodayDone = planExercises.length > 0 && planExercises.every(ex => {
+                          const docId = planService.completionDocId(plan.id, ex.exerciseId, todayStr);
+                          return completions.some(c => c.id === docId);
+                        });
 
                         return (
                           <div 
-                            key={w.id} 
-                            onClick={() => {
-                              if (isSkipped) handleRedoWorkout(w);
-                              else setSelectedDetailWorkout(w);
-                            }}
+                            key={plan.id}
                             style={{ 
                               display: "flex", 
+                              flexDirection: "column",
+                              gap: "14px",
                               background: "#fcfdfc", 
-                              border: "1px solid #f1f5f9", 
-                              borderRadius: "16px", 
-                              padding: "20px", 
-                              alignItems: "center", 
-                              justifyContent: "space-between", 
-                              gap: "16px", 
-                              flexWrap: "wrap",
-                              cursor: "pointer",
-                              transition: "all 0.2s ease"
+                              border: "1.5px solid #e2e8f0", 
+                              borderRadius: "18px", 
+                              padding: "22px", 
+                              boxShadow: "0 2px 8px rgba(0,0,0,0.02)"
                             }}
                           >
-                            <div style={{ flex: 1, minWidth: "200px" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                                <span style={{ display: "inline-flex", background: "#e2f1e7", padding: "8px", borderRadius: "8px" }}>
-                                  <Dumbbell size={18} style={{ color: "#143e23" }} />
-                                </span>
-                                <h4 style={{ fontSize: "1.1rem", fontWeight: 700, color: "#143e23", margin: 0 }}>
-                                  {w.name}
-                                </h4>
+                            {/* Plan Header */}
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
+                              <div>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                  <span style={{ display: "inline-flex", background: "#e2f1e7", padding: "8px", borderRadius: "10px" }}>
+                                    <Dumbbell size={18} style={{ color: "#143e23" }} />
+                                  </span>
+                                  <h4 style={{ fontSize: "1.15rem", fontWeight: 800, color: "#143e23", margin: 0 }}>
+                                    Assigned Workout Plan
+                                  </h4>
+                                </div>
+                                <p style={{ fontSize: "0.88rem", color: "#64748b", margin: "6px 0 0 0", fontWeight: 600 }}>
+                                  📅 {formatDisplayDate(plan.startDate)} – {formatDisplayDate(plan.endDate)}
+                                </p>
                               </div>
-                              
-                              <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 0 12px" }}>
-                                {w.description || "Assigned wellness routine."}
-                              </p>
-
-                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.8rem", color: "#143e23", fontWeight: 700 }}>
-                                <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
-                                  🧘 {w.items?.length || 1} Poses
-                                </span>
-                                <span style={{ background: "#e2f1e7", padding: "4px 10px", borderRadius: "15px" }}>
-                                  ⏱ {w.items?.reduce((s, c) => s + (parseInt(c.duration) || 5), 0) || 5} Mins
-                                </span>
-                                <span style={{ 
-                                  background: isSkipped ? "#FFEBEE" : "#FFF3E0", 
-                                  color: isSkipped ? "#C62828" : "#E65100", 
-                                  padding: "4px 10px", 
-                                  borderRadius: "15px",
-                                  fontWeight: "800" 
-                                }}>
-                                  {isSkipped ? "Skipped Workout" : "Assigned"}
-                                </span>
-                              </div>
+                              <span style={{ background: "#e2f1e7", color: "#143e23", padding: "5px 14px", borderRadius: "20px", fontSize: "0.82rem", fontWeight: 800 }}>
+                                {planExercises.length} asana{planExercises.length !== 1 ? "s" : ""}
+                              </span>
                             </div>
 
-                            <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                              {isSkipped ? (
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRedoWorkout(w);
-                                  }}
+                            {/* Exercises List inside Plan */}
+                            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                              {planExercises.map((ex, exIdx) => (
+                                <div 
+                                  key={ex.exerciseId || exIdx}
                                   style={{
-                                    background: "#FFF3E0",
-                                    border: "1.5px solid #FFE0B2",
-                                    color: "#E65100",
-                                    borderRadius: "40px",
-                                    padding: "8px 16px",
-                                    fontSize: "0.82rem",
-                                    fontWeight: "700",
-                                    cursor: "pointer",
-                                    height: "38px"
+                                    background: "#f8faf9",
+                                    borderRadius: "12px",
+                                    padding: "12px 16px",
+                                    border: "1px solid #eef2ec"
                                   }}
                                 >
-                                  Redo Workout
-                                </button>
-                              ) : (
-                                <>
+                                  <strong style={{ fontSize: "0.95rem", color: "#0f172a", display: "block" }}>
+                                    {ex.name}
+                                  </strong>
+                                  {formatExerciseSummary(ex) ? (
+                                    <span style={{ fontSize: "0.84rem", color: "#64748b", marginTop: "2px", display: "block" }}>
+                                      {formatExerciseSummary(ex)}
+                                    </span>
+                                  ) : null}
+                                  {ex.notes && (
+                                    <p style={{ fontSize: "0.8rem", color: "#475569", margin: "4px 0 0 0", fontStyle: "italic" }}>
+                                      {ex.notes}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+
+                            {plan.overallNotes && (
+                              <p style={{ fontSize: "0.84rem", color: "#64748b", margin: "2px 0 0 2px", fontStyle: "italic" }}>
+                                "{plan.overallNotes}"
+                              </p>
+                            )}
+
+                            {/* Plan Action Footer */}
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #f1f5f9", paddingTop: "14px", flexWrap: "wrap", gap: "10px" }}>
+                              {inDateRange ? (
+                                isTodayDone ? (
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#15803d", background: "#dcfce7", padding: "8px 18px", borderRadius: "30px", fontSize: "0.88rem", fontWeight: 800 }}>
+                                    <CheckCircle2 size={18} /> Completed Today
+                                  </span>
+                                ) : (
                                   <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedDetailWorkout(w);
-                                    }}
+                                    onClick={() => handleMarkPlanComplete(plan)}
+                                    disabled={markingPlanId === plan.id}
                                     className="btn-primary"
-                                    style={{ background: "#143e23", padding: "8px 18px", fontSize: "0.82rem", height: "38px", borderRadius: "40px" }}
-                                  >
-                                    Start
-                                  </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleSkipWorkout(w.id);
-                                    }}
                                     style={{
-                                      background: "transparent",
-                                      border: "1.5px solid #FFCDD2",
-                                      color: "#D32F2F",
-                                      borderRadius: "40px",
-                                      padding: "8px 14px",
-                                      fontSize: "0.82rem",
-                                      fontWeight: "600",
+                                      background: "#143e23",
+                                      color: "#ffffff",
+                                      padding: "10px 24px",
+                                      fontSize: "0.92rem",
+                                      fontWeight: 800,
+                                      borderRadius: "30px",
+                                      border: "none",
                                       cursor: "pointer",
-                                      height: "38px"
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "8px"
                                     }}
                                   >
-                                    Skip
+                                    {markingPlanId === plan.id ? "Saving..." : "Mark Complete"}
+                                    <CheckCircle2 size={17} />
                                   </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleOpenCompletionModal(w);
-                                    }}
-                                    style={{
-                                      background: "#e2f1e7",
-                                      border: "1.5px solid #EEF2EC",
-                                      color: "#143e23",
-                                      borderRadius: "40px",
-                                      padding: "8px 14px",
-                                      fontSize: "0.82rem",
-                                      fontWeight: "700",
-                                      cursor: "pointer",
-                                      height: "38px"
-                                    }}
-                                  >
-                                    Mark as Completed
-                                  </button>
-                                </>
-                              )}
+                                )
+                              ) : isUpcoming ? (
+                                <span style={{ fontSize: "0.85rem", color: "#0284c7", background: "#e0f2fe", padding: "6px 14px", borderRadius: "20px", fontWeight: 700 }}>
+                                  ⏳ Upcoming (Starts {formatDisplayDate(plan.startDate)})
+                                </span>
+                              ) : isPast ? (
+                                <span style={{ fontSize: "0.85rem", color: "#94a3b8", background: "#f1f5f9", padding: "6px 14px", borderRadius: "20px", fontWeight: 600 }}>
+                                  Plan ended on {formatDisplayDate(plan.endDate)}
+                                </span>
+                              ) : null}
                             </div>
                           </div>
                         );
@@ -1026,13 +1063,70 @@ export const StudentDashboard = () => {
                 )}
 
                 {/* TODAY'S COMPLETED WORKOUTS SECTION */}
-                {completedWorkoutsList.length > 0 && (
+                {(todaysCompletionsList.length > 0 || completedWorkoutsList.length > 0) && (
                   <div>
                     <h3 style={{ fontSize: "1.05rem", fontWeight: "800", color: "#143e23", margin: "16px 0 14px 0", fontFamily: "'Inter', sans-serif" }}>
                       Today's Completed Workouts
                     </h3>
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                      {/* Modern plan-based completions */}
+                      {todaysCompletionsList.map((c, cIdx) => {
+                        const matchedPlan = plans.find(p => p.id === c.planId);
+                        const matchedEx = matchedPlan?.exercises?.find(e => e.exerciseId === c.exerciseId);
+                        const exName = matchedEx?.name || "Asana Routine";
+                        const reps = matchedEx?.repetitions || "10";
+                        const sets = matchedEx?.sets ? ` · ${matchedEx.sets} sets` : "";
+                        const completedBy = c.completedBy === "trainer" ? "Trainer" : "Student";
+
+                        return (
+                          <div 
+                            key={c.id || cIdx}
+                            style={{ 
+                              display: "flex", 
+                              background: "#f0fdf4", 
+                              border: "1px solid #dcfce7", 
+                              borderRadius: "16px", 
+                              padding: "18px 20px", 
+                              alignItems: "center", 
+                              justifyContent: "space-between", 
+                              gap: "16px", 
+                              flexWrap: "wrap"
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: "200px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                <span style={{ display: "inline-flex", background: "#c8e6c9", padding: "8px", borderRadius: "8px" }}>
+                                  <CheckCircle2 size={18} style={{ color: "#1b5e20" }} />
+                                </span>
+                                <h4 style={{ fontSize: "1.05rem", fontWeight: 700, color: "#1b5e20", margin: 0 }}>
+                                  {exName}
+                                </h4>
+                              </div>
+
+                              <p style={{ fontSize: "0.82rem", color: "#475569", margin: "6px 0 10px" }}>
+                                {reps}{sets}
+                              </p>
+
+                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.78rem", color: "#1b5e20", fontWeight: 700 }}>
+                                <span style={{ background: "#dcfce7", padding: "4px 10px", borderRadius: "15px" }}>
+                                  Completed Today ({todayStr})
+                                </span>
+                                <span style={{ background: "#dcfce7", padding: "4px 10px", borderRadius: "15px" }}>
+                                  Completed By: {completedBy}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#2E7D32", fontWeight: "bold", fontSize: "0.88rem", background: "#e8f5e9", padding: "6px 14px", borderRadius: "20px" }}>
+                              <CheckCircle2 size={18} />
+                              Completed Today
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {/* Legacy single-workout completions (if any) */}
                       {completedWorkoutsList.map(w => {
                         const completedBy = w.completedBy === "trainer" || w.notes?.includes("trainer") ? "Trainer" : "Student";
                         const dateStr = w.completedAt ? new Date(w.completedAt).toLocaleDateString() : (w.dateCompleted || "Today");
@@ -1080,9 +1174,7 @@ export const StudentDashboard = () => {
                             </div>
 
                             <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#2E7D32", fontWeight: "bold", fontSize: "0.9rem", background: "#e8f5e9", padding: "6px 14px", borderRadius: "20px" }}>
-                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" strokeWidth="2.5">
-                                <polyline points="20 6 9 17 4 12" />
-                              </svg>
+                              <CheckCircle2 size={18} />
                               Completed Today
                             </div>
                           </div>
@@ -1406,17 +1498,40 @@ export const StudentDashboard = () => {
   };
 
   const renderTabContent = () => {
+    const synthesizedPlanWorkouts = [];
+    (plans || []).forEach(plan => {
+      getDateRange(plan.startDate, plan.endDate).forEach(dateStr => {
+        const planExs = plan.exercises || [];
+        const isDateDone = planExs.length > 0 && planExs.every(ex => {
+          const docId = planService.completionDocId(plan.id, ex.exerciseId, dateStr);
+          return (completions || []).some(c => c.id === docId);
+        });
+        synthesizedPlanWorkouts.push({
+          id: `${plan.id}_${dateStr}`,
+          name: planExs.map(e => e.name).join(", ") || "Assigned Workout Plan",
+          dateAssigned: dateStr,
+          startDate: plan.startDate,
+          dueDate: plan.endDate,
+          completed: isDateDone,
+          completedAt: isDateDone ? `${dateStr}T10:00:00.000Z` : null,
+          dateCompleted: isDateDone ? dateStr : null,
+          status: isDateDone ? "completed" : "assigned"
+        });
+      });
+    });
+    const allCombinedWorkouts = [...synthesizedPlanWorkouts, ...(workouts || [])];
+
     switch (activeTab) {
       case "dashboard":
         return renderDashboardTab();
       case "workouts":
         return <WorkoutsTab onSelectWorkout={() => {}} />;
       case "progress":
-        return <ProgressTab workouts={workouts} history={history} streak={streak} profile={profile} />;
+        return <ProgressTab workouts={allCombinedWorkouts} history={history} streak={streak} profile={profile} />;
       case "happiness":
         return <HappinessTab profile={profile} />;
       case "calendar":
-        return <CalendarTab workouts={workouts} history={history} profile={profile} />;
+        return <CalendarTab workouts={allCombinedWorkouts} history={history} profile={profile} />;
       case "biometrics":
         return <BiometricsTab profile={profile} onSave={saveBiometricsChanges} />;
       case "achievements":

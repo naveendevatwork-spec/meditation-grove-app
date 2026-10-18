@@ -21,7 +21,8 @@ import {
   Library,
   CalendarRange,
   CalendarCheck,
-  CreditCard
+  CreditCard,
+  FileText
 } from "lucide-react";
 
 export const Navbar = () => {
@@ -98,6 +99,10 @@ export const Navbar = () => {
             } else if (pathname === "/dashboard" && tab && tab !== "dashboard") {
               navigate("/dashboard", { replace: true });
             } else if (pathname === "/trainer" && tab && tab !== "students") {
+              navigate("/trainer?tab=students", { replace: true });
+            } else if (pathname.startsWith("/trainer/assign-workout")) {
+              navigate("/trainer?tab=students", { replace: true });
+            } else if (pathname.startsWith("/trainer/reports")) {
               navigate("/trainer?tab=students", { replace: true });
             } else {
               navigate(-1);
@@ -545,12 +550,20 @@ export const Navbar = () => {
             {currentUser ? (
               <>
                 {currentUser.role === "trainer" && (
-                  <Link 
-                    to="/trainer?tab=students" 
-                    className={`nav-link ${location.pathname === "/trainer" && activeTab === "students" ? "active" : ""}`}
-                  >
-                    Students Directory
-                  </Link>
+                  <>
+                    <Link 
+                      to="/trainer?tab=students" 
+                      className={`nav-link ${location.pathname === "/trainer" && activeTab === "students" ? "active" : ""}`}
+                    >
+                      Students Directory
+                    </Link>
+                    <Link 
+                      to="/trainer/reports" 
+                      className={`nav-link ${location.pathname.startsWith("/trainer/reports") ? "active" : ""}`}
+                    >
+                      Reports
+                    </Link>
+                  </>
                 )}
 
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", marginLeft: "10px", paddingLeft: "10px", borderLeft: "1.5px solid var(--border-color)" }}>
@@ -727,6 +740,37 @@ export const Navbar = () => {
                     <span>Trainer Dashboard</span>
                   </button>
 
+                  {/* Assign Workout — NEW */}
+                  <button
+                    onClick={() => {
+                      navigate("/trainer/assign-workout");
+                      setTrainerDrawerOpen(false);
+                    }}
+                    onTouchEnd={() => {
+                      navigate("/trainer/assign-workout");
+                      setTrainerDrawerOpen(false);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      width: "100%",
+                      padding: "12px 14px",
+                      border: "none",
+                      borderRadius: "12px",
+                      background: location.pathname.startsWith("/trainer/assign-workout") ? "#e2f1e7" : "transparent",
+                      color: location.pathname.startsWith("/trainer/assign-workout") ? "#143e23" : "#475569",
+                      fontWeight: location.pathname.startsWith("/trainer/assign-workout") ? 700 : 500,
+                      fontSize: "0.93rem",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.2s ease"
+                    }}
+                  >
+                    <CalendarCheck size={19} style={{ color: location.pathname.startsWith("/trainer/assign-workout") ? "#143e23" : "#64748b" }} />
+                    <span>Assign Workout</span>
+                  </button>
+
                   <button
                     onClick={() => handleTrainerNav("attendance")}
                     onTouchEnd={() => handleTrainerNav("attendance")}
@@ -798,19 +842,16 @@ export const Navbar = () => {
                     <CreditCard size={19} style={{ color: location.pathname === "/trainer" && activeTab === "fees" ? "#143e23" : "#64748b" }} />
                     <span>Fees Tracking</span>
                   </button>
-                </div>
-              </div>
 
-              {/* SECTION 2: Exercise Management */}
-              <div style={{ marginBottom: "24px" }}>
-                <span style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.8px", display: "block", marginBottom: "10px" }}>
-                  Exercise Management
-                </span>
-                
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <button
-                    onClick={() => handleTrainerNav("library")}
-                    onTouchEnd={() => handleTrainerNav("library")}
+                    onClick={() => {
+                      navigate("/trainer/reports");
+                      setTrainerDrawerOpen(false);
+                    }}
+                    onTouchEnd={() => {
+                      navigate("/trainer/reports");
+                      setTrainerDrawerOpen(false);
+                    }}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -819,20 +860,22 @@ export const Navbar = () => {
                       padding: "12px 14px",
                       border: "none",
                       borderRadius: "12px",
-                      background: location.pathname === "/trainer" && activeTab === "library" ? "#e2f1e7" : "transparent",
-                      color: location.pathname === "/trainer" && activeTab === "library" ? "#143e23" : "#475569",
-                      fontWeight: location.pathname === "/trainer" && activeTab === "library" ? 700 : 500,
+                      background: location.pathname.startsWith("/trainer/reports") ? "#e2f1e7" : "transparent",
+                      color: location.pathname.startsWith("/trainer/reports") ? "#143e23" : "#475569",
+                      fontWeight: location.pathname.startsWith("/trainer/reports") ? 700 : 500,
                       fontSize: "0.93rem",
                       cursor: "pointer",
                       textAlign: "left",
                       transition: "all 0.2s ease"
                     }}
                   >
-                    <Library size={19} style={{ color: location.pathname === "/trainer" && activeTab === "library" ? "#143e23" : "#64748b" }} />
-                    <span>Exercises</span>
+                    <FileText size={19} style={{ color: location.pathname.startsWith("/trainer/reports") ? "#143e23" : "#64748b" }} />
+                    <span>Reports</span>
                   </button>
                 </div>
               </div>
+
+
 
             </div>
 

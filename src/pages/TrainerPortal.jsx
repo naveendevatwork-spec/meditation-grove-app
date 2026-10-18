@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { dataService, getLocalTodayStr } from "../services/dataService";
+import { planService } from "../services/workoutPlanService";
 import { LineChart, BarChart } from "../components/SVGCharts";
 import { CalendarTab } from "../components/CalendarTab";
 import { ClassAttendanceTab } from "../components/ClassAttendanceTab";
@@ -438,7 +439,7 @@ export const TrainerPortal = () => {
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
     try {
-      const refreshedStudents = await dataService.getAllStudents(true);
+      const refreshedStudents = await dataService.getStudentsForTrainer(currentUser?.uid, true);
       setStudents(refreshedStudents);
       if (selectedStudent) {
         const matched = refreshedStudents.find(s => s.uid === selectedStudent.uid || s.email === selectedStudent.email);
@@ -524,7 +525,7 @@ export const TrainerPortal = () => {
     if (!currentUser) return;
     setErrorState(null);
     try {
-      const studs = await dataService.getAllStudents();
+      const studs = await dataService.getStudentsForTrainer(currentUser?.uid);
       const exs = await dataService.getExercises();
       setStudents(studs);
       setExercises(exs);
@@ -1260,7 +1261,7 @@ export const TrainerPortal = () => {
       });
 
       const [updatedStuds, freshlyFetchedWorkouts] = await Promise.all([
-        dataService.getAllStudents(),
+        dataService.getStudentsForTrainer(currentUser?.uid),
         dataService.getStudentWorkouts(targetSid)
       ]);
 
@@ -1587,15 +1588,20 @@ export const TrainerPortal = () => {
                   {/* Side-by-side action buttons: Schedule Workout & Attendance */}
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
                     <button
-                      onClick={() => {
-                        setAssignForm(prev => ({
-                          ...prev,
-                          studentId: selectedStudent.uid || selectedStudent.id,
-                          name: "",
-                          description: ""
-                        }));
-                        setActiveTab("assign");
-                        setSearchParams({ tab: "assign" });
+                      onClick={async () => {
+                        const sid = selectedStudent.uid || selectedStudent.id;
+                        if (!sid) return;
+                        try {
+                          const activePlan = await planService.getActivePlanForStudent(sid);
+                          if (activePlan) {
+                            navigate(`/trainer/assign-workout?studentId=${sid}&assignTab=assignments`);
+                          } else {
+                            navigate(`/trainer/assign-workout?studentId=${sid}&assignTab=assign`);
+                          }
+                        } catch (err) {
+                          console.error("Error checking student active plan:", err);
+                          navigate(`/trainer/assign-workout?studentId=${sid}&assignTab=assignments`);
+                        }
                       }}
                       className="btn-primary"
                       style={{ padding: "10px 18px", fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px", background: "#15803d", fontWeight: 700 }}
@@ -1899,20 +1905,6 @@ export const TrainerPortal = () => {
                           </div>
                         ) : (
                           <p style={{ fontSize: "0.88rem", color: "var(--muted-text)", margin: 0 }}>No workouts completed today.</p>
-                        )}
-                      </div>
-
-                      {/* Permanent History Log */}
-                      <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "16px", marginTop: "8px" }}>
-                        <h4 style={{ fontSize: "0.92rem", fontWeight: 700, color: "#143e23", margin: "0 0 10px 0" }}>
-                          Past Workout History
-                        </h4>
-                        {historyList.length > 0 ? (
-                          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                            {historyList.map((w, idx) => renderCard(w, `hist-${idx}`))}
-                          </div>
-                        ) : (
-                          <p style={{ fontSize: "0.88rem", color: "var(--muted-text)", margin: 0 }}>No past workout history logged yet.</p>
                         )}
                       </div>
                     </div>
