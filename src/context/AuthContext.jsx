@@ -88,7 +88,15 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     setLoading(true);
     try {
+      const prevUid = currentUser?.uid;
       localStorage.removeItem("mg_session");
+      if (prevUid) {
+        localStorage.removeItem(`mg_profile_${prevUid}`);
+        localStorage.removeItem(`mg_streak_${prevUid}`);
+        localStorage.removeItem(`mg_workouts_${prevUid}`);
+        localStorage.removeItem(`mg_history_${prevUid}`);
+        localStorage.removeItem(`mg_assessment_${prevUid}`);
+      }
       setCurrentUser(null);
       await dataService.logout();
     } finally {

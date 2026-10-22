@@ -55,12 +55,20 @@ export const Auth = () => {
   // If user is authenticated and verified, redirect automatically
   useEffect(() => {
     if (currentUser) {
-      if (currentUser.role === "trainer") {
+      if (currentUser.role === "trainer" || currentUser.isTrainer) {
         navigate("/trainer");
-      } else if (currentUser.registrationCompleted) {
-        navigate("/dashboard");
       } else {
-        navigate("/onboarding");
+        const isProfileComplete = Boolean(
+          currentUser.registrationCompleted ||
+          currentUser.profile?.chapter ||
+          currentUser.chapter ||
+          currentUser.assessment
+        );
+        if (isProfileComplete) {
+          navigate("/dashboard");
+        } else {
+          navigate("/onboarding");
+        }
       }
     }
   }, [currentUser, navigate]);

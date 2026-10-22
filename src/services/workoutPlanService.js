@@ -60,6 +60,19 @@ export const formatShortDisplayDate = (str) => {
   return `${d} ${months[m - 1]} ${y}`;
 };
 
+export const formatCompactRange = (startStr, endStr) => {
+  if (!startStr || !endStr) return "";
+  const partsS = String(startStr).split("-").map(Number);
+  const partsE = String(endStr).split("-").map(Number);
+  if (partsS.length < 3 || partsE.length < 3 || isNaN(partsS[0]) || isNaN(partsE[0])) return "";
+  const months = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  const sDay = partsS[2];
+  const sMon = months[partsS[1] - 1] || "";
+  const eDay = partsE[2];
+  const eMon = months[partsE[1] - 1] || "";
+  return `${sDay} ${sMon} – ${eDay} ${eMon}`;
+};
+
 export const isStudentInChapter = (student, chapter) => {
   if (!student) return false;
   const sChapter = String(student.chapter || student.profile?.chapter || "").toLowerCase().trim();
@@ -165,6 +178,58 @@ export const formatExerciseSummary = (ex) => {
   return "";
 };
 
+export const isExerciseEffectiveOnDate = (exercise, dateStr, plan) => {
+  if (!exercise || !dateStr) return false;
+  const basketStart = plan?.startDate || "";
+  const basketEnd = plan?.endDate || "";
+
+  let effStart = basketStart;
+  let effEnd = basketEnd;
+
+  if (exercise.useCustomSchedule) {
+    effStart = exercise.effectiveStartDate || basketStart;
+    effEnd = exercise.effectiveEndDate || basketEnd;
+  } else {
+    // If useCustomSchedule is undefined, check if an existing saved asana had custom range
+    if (exercise.useCustomSchedule === undefined && exercise.effectiveStartDate && exercise.effectiveEndDate) {
+      if (exercise.effectiveStartDate !== basketStart || (exercise.effectiveEndDate !== basketStart && exercise.effectiveEndDate !== basketEnd)) {
+        effStart = exercise.effectiveStartDate;
+        effEnd = exercise.effectiveEndDate;
+      }
+    }
+  }
+
+  // Start date cannot be earlier than plan.startDate
+  if (basketStart && effStart && effStart < basketStart) {
+    effStart = basketStart;
+  }
+
+  // End date cannot be later than plan.endDate
+  if (basketEnd && effEnd && effEnd > basketEnd) {
+    effEnd = basketEnd;
+  }
+
+  if (effStart && dateStr < effStart) return false;
+  if (effEnd && dateStr > effEnd) return false;
+  return true;
+};
+
+export const getAssignedExercisesForDate = (plan, dateStr) => {
+  if (!plan || !plan.startDate || !plan.endDate) return [];
+  if (dateStr < plan.startDate || dateStr > plan.endDate) return [];
+  if (plan.status === "deleted" || plan.status === "archived" || plan.active === false) return [];
+  const exercises = Array.isArray(plan.exercises) ? plan.exercises : [];
+  return exercises.filter(ex => isExerciseEffectiveOnDate(ex, dateStr, plan));
+};
+
+export const getHappinessMoodDetails = (val) => {
+  if (val <= 20) return { text: "Extreme Sad", emoji: "😭", img: "extreme_sad.png", phrase: "Keep breathing. Your trainers are here to guide you." };
+  if (val <= 40) return { text: "Sad & Tired", emoji: "😢", img: "sad.png", phrase: "A few subtle stretches can clear somatic blockages." };
+  if (val <= 60) return { text: "Neutral & Stable", emoji: "😐", img: "neutral.png", phrase: "Consistent checkins keep your routine balanced." };
+  if (val <= 80) return { text: "Happy & Balanced", emoji: "😊", img: "happy.png", phrase: "Great job! You're doing awesome." };
+  return { text: "Extreme Happy", emoji: "🤩", img: "extreme_happy.png", phrase: "Outstanding energy! Your mind and body are in sync." };
+};
+
 const PLANS_COL = "workouts";
 const COMPLETIONS_COL = "workout_logs";
 
@@ -184,9 +249,39 @@ export const planService = {
       }
     }
 
+    const todayStr = getLocalTodayStr();
+    const startDate = plan.startDate || todayStr;
+    const endDate = plan.endDate || todayStr;
+    const dietText = (plan.diet !== undefined ? plan.diet : (plan.overallNotes || "")).trim();
+
+    const rawExercises = Array.isArray(plan.exercises) ? plan.exercises : [];
+    const normalizedExercises = rawExercises.map(e => {
+      const exId = e.exerciseId || e.id || genId();
+      const isCustom = Boolean(e.useCustomSchedule);
+      let effStart = isCustom ? (e.effectiveStartDate || startDate) : startDate;
+      let effEnd = isCustom ? (e.effectiveEndDate || endDate) : endDate;
+      if (!isCustom && effEnd === startDate && endDate > startDate && !e.isNew) {
+        effEnd = endDate;
+      }
+      return {
+        ...e,
+        id: exId,
+        exerciseId: exId,
+        name: (e.name || "").trim(),
+        useCustomSchedule: isCustom,
+        effectiveStartDate: effStart,
+        effectiveEndDate: effEnd
+      };
+    });
+
     const finalPlan = {
       ...plan,
       id,
+      startDate,
+      endDate,
+      diet: dietText,
+      overallNotes: dietText,
+      exercises: normalizedExercises,
       type: "date_range_plan",
       isPlan: true,
       status: plan.status || "active",
@@ -218,8 +313,40 @@ export const planService = {
   async updatePlan(planId, updates) {
     if (!planId) throw new Error("Plan ID is required to update plan");
     const nowIso = new Date().toISOString();
+    const todayStr = getLocalTodayStr();
+
+    let cleanUpdates = { ...updates };
+    if (updates.diet !== undefined || updates.overallNotes !== undefined) {
+      const d = (updates.diet !== undefined ? updates.diet : updates.overallNotes || "").trim();
+      cleanUpdates.diet = d;
+      cleanUpdates.overallNotes = d;
+    }
+
+    if (Array.isArray(updates.exercises)) {
+      cleanUpdates.exercises = updates.exercises.map(e => {
+        const exId = e.exerciseId || e.id || genId();
+        const baseStart = updates.startDate || todayStr;
+        const baseEnd = updates.endDate || todayStr;
+        const isCustom = Boolean(e.useCustomSchedule);
+        let effStart = isCustom ? (e.effectiveStartDate || baseStart) : baseStart;
+        let effEnd = isCustom ? (e.effectiveEndDate || baseEnd) : baseEnd;
+        if (!isCustom && effEnd === baseStart && baseEnd > baseStart && !e.isNew) {
+          effEnd = baseEnd;
+        }
+        return {
+          ...e,
+          id: exId,
+          exerciseId: exId,
+          name: (e.name || "").trim(),
+          useCustomSchedule: isCustom,
+          effectiveStartDate: effStart,
+          effectiveEndDate: effEnd
+        };
+      });
+    }
+
     const finalUpdates = {
-      ...updates,
+      ...cleanUpdates,
       id: planId,
       type: "date_range_plan",
       isPlan: true,
@@ -260,11 +387,34 @@ export const planService = {
 
     try {
       const stored = JSON.parse(localStorage.getItem("mg_workout_plans") || "[]");
-      const filtered = stored.filter(p => p.id !== planId);
-      localStorage.setItem("mg_workout_plans", JSON.stringify(filtered));
+      const idx = stored.findIndex(p => p.id === planId);
+      if (idx >= 0) {
+        stored[idx] = { ...stored[idx], status: "deleted", active: false, updatedAt: nowIso };
+        localStorage.setItem("mg_workout_plans", JSON.stringify(stored));
+      }
     } catch (e) {
       console.warn("Local storage deletePlan error:", e);
     }
+  },
+
+  async getAllPlansForStudent(studentId) {
+    let plans = [];
+    if (isFirebaseConfigured && db) {
+      try {
+        const q = query(collection(db, PLANS_COL), where("studentId", "==", studentId));
+        const snap = await getDocs(q);
+        plans = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(d => d.isPlan === true || d.type === "date_range_plan" || (d.startDate && d.endDate));
+      } catch (err) {
+        console.warn("Firestore getAllPlansForStudent warning:", err);
+      }
+    }
+    if (plans.length === 0) {
+      const stored = JSON.parse(localStorage.getItem("mg_workout_plans") || "[]");
+      plans = stored.filter(p => p.studentId === studentId);
+    }
+    return plans;
   },
 
   async getActivePlanForStudent(studentId) {
@@ -366,7 +516,7 @@ export const planService = {
         (snap) => {
           const fresh = snap.docs
             .map(d => ({ id: d.id, ...d.data() }))
-            .filter(d => (d.isPlan === true || d.type === "date_range_plan") && d.status !== "deleted" && d.status !== "archived");
+            .filter(d => (d.isPlan === true || d.type === "date_range_plan" || (d.startDate && d.endDate && Array.isArray(d.exercises))) && d.status !== "deleted" && d.status !== "archived");
           try {
             const stored = JSON.parse(localStorage.getItem("mg_workout_plans") || "[]");
             const others = stored.filter(p => p.trainerId !== trainerId);
@@ -402,7 +552,7 @@ export const planService = {
         (snap) => {
           const fresh = snap.docs
             .map(d => ({ id: d.id, ...d.data() }))
-            .filter(d => (d.isPlan === true || d.type === "date_range_plan") && d.status !== "deleted" && d.status !== "archived");
+            .filter(d => (d.isPlan === true || d.type === "date_range_plan" || (d.startDate && d.endDate && Array.isArray(d.exercises))) && d.status !== "deleted" && d.status !== "archived");
           try {
             const stored = JSON.parse(localStorage.getItem("mg_workout_plans") || "[]");
             const others = stored.filter(p => p.studentId !== studentId);
@@ -431,6 +581,8 @@ export const planService = {
         ...r,
         type: "date_range_completion",
         completed: true,
+        status: "completed",
+        unmarkedAt: null,
         completedAt: r.completedAt || nowIso,
         updatedAt: nowIso
       };
@@ -450,8 +602,8 @@ export const planService = {
     try {
       const stored = JSON.parse(localStorage.getItem("mg_workout_completions") || "[]");
       finalRecords.forEach(rec => {
-        const idx = stored.findIndex(c => c.id === rec.id);
-        if (idx >= 0) stored[idx] = rec;
+        const idx = stored.findIndex(c => c.id === rec.id || (c.studentId === rec.studentId && c.date === rec.date && c.exerciseId === rec.exerciseId));
+        if (idx >= 0) stored[idx] = { ...stored[idx], ...rec };
         else stored.push(rec);
       });
       localStorage.setItem("mg_workout_completions", JSON.stringify(stored));
@@ -461,26 +613,87 @@ export const planService = {
   },
 
   async removeCompletions(records) {
-    // records: [{ planId, exerciseId, date }] or array of docId strings
+    // records: [{ id?, planId, exerciseId, date, studentId }] or array of docId strings
     if (!Array.isArray(records) || records.length === 0) return;
 
-    const docIds = records.map(r => (typeof r === "string" ? r : this.completionDocId(r.planId, r.exerciseId, r.date)));
+    const nowIso = new Date().toISOString();
+    const docIds = new Set();
+    const studentDatePairs = new Set();
 
-    // AUTHORITATIVE DELETE: Remove from Firestore batch first
-    if (isFirebaseConfigured && db) {
-      const batch = writeBatch(db);
-      for (const id of docIds) {
-        const ref = doc(db, COMPLETIONS_COL, id);
-        batch.delete(ref);
+    records.forEach(r => {
+      if (typeof r === "string") {
+        docIds.add(r);
+      } else {
+        const id = r.id || this.completionDocId(r.planId, r.exerciseId, r.date);
+        if (id) docIds.add(id);
+        if (r.studentId && r.date) {
+          studentDatePairs.add(`${r.studentId}___${r.date}`);
+        }
       }
-      await batch.commit();
+    });
+
+    // Authoritative update in Firestore:
+    // Mark as completed: false and status: "pending" via setDoc with merge: true
+    // (guaranteed to succeed under production create/update security rules without breaking the sync stream)
+    if (isFirebaseConfigured && db) {
+      const updateBatch = writeBatch(db);
+
+      // 1. Target all explicit doc IDs
+      docIds.forEach(id => {
+        const ref = doc(db, COMPLETIONS_COL, id);
+        updateBatch.set(ref, {
+          completed: false,
+          status: "pending",
+          unmarkedAt: nowIso,
+          updatedAt: nowIso
+        }, { merge: true });
+      });
+
+      // 2. Query any other completion logs for these student+date pairs in Firestore (e.g. created with auto IDs)
+      for (const pair of studentDatePairs) {
+        const [studentId, date] = pair.split("___");
+        try {
+          const q = query(
+            collection(db, COMPLETIONS_COL),
+            where("studentId", "==", studentId),
+            where("date", "==", date)
+          );
+          const snap = await getDocs(q);
+          snap.forEach(dSnap => {
+            docIds.add(dSnap.id);
+            updateBatch.set(dSnap.ref, {
+              completed: false,
+              status: "pending",
+              unmarkedAt: nowIso,
+              updatedAt: nowIso
+            }, { merge: true });
+          });
+        } catch (e) {
+          console.warn("Firestore removeCompletions date query warning:", e);
+        }
+      }
+
+      await updateBatch.commit();
     }
 
-    // Dual-write local storage cache
+    // Dual-write local storage cache: purge all matching records completely
     try {
       const stored = JSON.parse(localStorage.getItem("mg_workout_completions") || "[]");
-      const filtered = stored.filter(c => !docIds.includes(c.id));
+      const filtered = stored.filter(c => {
+        if (docIds.has(c.id)) return false;
+        if (c.studentId && c.date && studentDatePairs.has(`${c.studentId}___${c.date}`)) return false;
+        return true;
+      });
       localStorage.setItem("mg_workout_completions", JSON.stringify(filtered));
+
+      // Also clean old legacy log store if any
+      const legacyLogs = JSON.parse(localStorage.getItem("mg_workouts_completed_logs") || "[]");
+      const filteredLegacy = legacyLogs.filter(l => {
+        if (docIds.has(l.id)) return false;
+        if (l.studentId && (l.date || l.dateCompleted) && studentDatePairs.has(`${l.studentId}___${l.date || l.dateCompleted}`)) return false;
+        return true;
+      });
+      localStorage.setItem("mg_workouts_completed_logs", JSON.stringify(filteredLegacy));
     } catch (e) {
       console.warn("Local storage removeCompletions error:", e);
     }
@@ -494,14 +707,14 @@ export const planService = {
         const snap = await getDocs(q);
         completions = snap.docs
           .map(d => ({ id: d.id, ...d.data() }))
-          .filter(d => d.type === "date_range_completion" || d.planId);
+          .filter(d => (d.type === "date_range_completion" || d.planId || d.exerciseId || d.workoutId) && d.completed !== false && d.status !== "pending" && d.status !== "deleted");
       } catch (err) {
         console.warn("Firestore getCompletionsForStudent warning:", err);
       }
     }
     if (completions.length === 0) {
       const stored = JSON.parse(localStorage.getItem("mg_workout_completions") || "[]");
-      completions = stored.filter(c => c.studentId === studentId);
+      completions = stored.filter(c => c.studentId === studentId && c.completed !== false && c.status !== "pending");
     } else {
       try {
         const stored = JSON.parse(localStorage.getItem("mg_workout_completions") || "[]");
@@ -518,7 +731,7 @@ export const planService = {
     // Initial cache return
     try {
       const stored = JSON.parse(localStorage.getItem("mg_workout_completions") || "[]");
-      callback(stored.filter(c => c.studentId === studentId));
+      callback(stored.filter(c => c.studentId === studentId && c.completed !== false && c.status !== "pending"));
     } catch (e) {}
 
     if (!isFirebaseConfigured || !db) return () => {};
@@ -530,7 +743,7 @@ export const planService = {
         (snap) => {
           const fresh = snap.docs
             .map(d => ({ id: d.id, ...d.data() }))
-            .filter(d => d.type === "date_range_completion" || d.planId);
+            .filter(d => (d.type === "date_range_completion" || d.planId || d.exerciseId || d.workoutId) && d.completed !== false && d.status !== "pending" && d.status !== "deleted");
           try {
             const stored = JSON.parse(localStorage.getItem("mg_workout_completions") || "[]");
             const others = stored.filter(c => c.studentId !== studentId);

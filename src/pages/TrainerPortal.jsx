@@ -13,7 +13,8 @@ import { SMILE_LOGO_BASE64 } from "../assets/logoBase64";
 import { 
   Users, Library, CalendarRange, Search, HeartPulse, UserCircle2, User,
   Dumbbell, Flame, Plus, ChevronRight, Activity, Trash2, Heart, ShieldAlert, ArrowLeft, Edit2, Check, X, UserPlus, UserX, Menu, RotateCw, CheckCircle2, XCircle, ChevronDown,
-  Download, CreditCard, Wallet, Clock, ChevronLeft, IndianRupee, MoreVertical, Banknote, Calendar
+  Download, CreditCard, Wallet, Clock, ChevronLeft, IndianRupee, MoreVertical, Banknote, Calendar,
+  FileText
 } from "lucide-react";
 
 export const TrainerPortal = () => {
@@ -1615,6 +1616,18 @@ export const TrainerPortal = () => {
                       style={{ padding: "10px 18px", fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px", border: "1.5px solid #15803d", color: "#15803d", fontWeight: 700 }}
                     >
                       <CalendarRange size={16} /> Attendance
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        const sid = selectedStudent.uid || selectedStudent.id;
+                        const chap = selectedStudent.chapter || selectedStudent.profile?.chapter || 'Mundela';
+                        navigate(`/trainer/reports?studentId=${sid}&chapter=${encodeURIComponent(chap)}`);
+                      }}
+                      className="btn-secondary"
+                      style={{ padding: "10px 18px", fontSize: "0.88rem", display: "inline-flex", alignItems: "center", gap: "6px", border: "1.5px solid #15803d", color: "#15803d", fontWeight: 700 }}
+                    >
+                      <FileText size={16} /> Reports
                     </button>
                   </div>
                 </div>

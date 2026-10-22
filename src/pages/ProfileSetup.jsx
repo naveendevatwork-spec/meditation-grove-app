@@ -116,10 +116,18 @@ export const ProfileSetup = () => {
   useEffect(() => {
     if (!currentUser) {
       navigate("/auth?mode=login");
-    } else if (currentUser.role !== "student") {
+    } else if (currentUser.role === "trainer" || currentUser.isTrainer) {
       navigate("/trainer");
-    } else if (currentUser.registrationCompleted && !isSubmitting) {
-      navigate("/dashboard");
+    } else {
+      const isProfileComplete = Boolean(
+        currentUser.registrationCompleted ||
+        currentUser.profile?.chapter ||
+        currentUser.chapter ||
+        currentUser.assessment
+      );
+      if (isProfileComplete && !isSubmitting) {
+        navigate("/dashboard");
+      }
     }
   }, [currentUser, navigate, isSubmitting]);
 

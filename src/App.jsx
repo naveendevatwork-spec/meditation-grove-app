@@ -60,13 +60,21 @@ class ErrorBoundary extends React.Component {
 
 // LandingRoute skips landing page for authenticated users and redirects to appropriate dashboard
 const LandingRoute = () => {
-  const { currentUser } = useAuth();
+  const { currentUser, loading } = useAuth();
+
+  if (loading) return null;
 
   if (currentUser) {
     if (currentUser.role === "trainer") {
       return <Navigate to="/trainer" replace />;
     }
-    if (currentUser.role === "student" && !currentUser.registrationCompleted) {
+    const isProfileComplete = Boolean(
+      currentUser.registrationCompleted ||
+      currentUser.profile?.chapter ||
+      currentUser.chapter ||
+      currentUser.assessment
+    );
+    if (currentUser.role === "student" && !isProfileComplete) {
       return <Navigate to="/onboarding" replace />;
     }
     return <Navigate to="/dashboard" replace />;
@@ -77,15 +85,22 @@ const LandingRoute = () => {
 
 // Guard for Normal Authorized Student Views
 const ProtectedRoute = ({ children }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, loading } = useAuth();
   
+  if (loading) return null;
   if (!currentUser) return <Navigate to="/auth?mode=login" replace />;
   
   if (currentUser.role === "trainer") {
     return <Navigate to="/trainer" replace />;
   }
 
-  if (currentUser.role === "student" && !currentUser.registrationCompleted) {
+  const isProfileComplete = Boolean(
+    currentUser.registrationCompleted ||
+    currentUser.profile?.chapter ||
+    currentUser.chapter ||
+    currentUser.assessment
+  );
+  if (currentUser.role === "student" && !isProfileComplete) {
     return <Navigate to="/onboarding" replace />;
   }
   
@@ -94,8 +109,9 @@ const ProtectedRoute = ({ children }) => {
 
 // Guard for Trainer Admin Views
 const TrainerRoute = ({ children }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, loading } = useAuth();
 
+  if (loading) return null;
   if (!currentUser) return <Navigate to="/auth?mode=login" replace />;
 
   if (currentUser.role !== "trainer") return <Navigate to="/dashboard" replace />;
@@ -105,9 +121,26 @@ const TrainerRoute = ({ children }) => {
 
 // Guard for Onboarding Steps
 const OnboardingRoute = ({ children }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, loading } = useAuth();
 
+  if (loading) return null;
   if (!currentUser) return <Navigate to="/auth?mode=login" replace />;
+
+  // NEVER show student profile setup for a trainer account
+  if (currentUser.role === "trainer") {
+    return <Navigate to="/trainer" replace />;
+  }
+
+  // If student profile is already complete, navigate directly to normal destination
+  const isProfileComplete = Boolean(
+    currentUser.registrationCompleted ||
+    currentUser.profile?.chapter ||
+    currentUser.chapter ||
+    currentUser.assessment
+  );
+  if (isProfileComplete) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return children;
 };

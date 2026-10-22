@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { dataService } from "../services/dataService";
@@ -67,43 +67,84 @@ function ChapterSelector({ value, onChange }) {
 
 export const StudentReports = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { currentUser } = useAuth();
   const { showToast } = useToast();
+
+  const urlStudentId = searchParams.get("studentId");
+  const urlChapter = searchParams.get("chapter");
 
   const todayStr = getLocalTodayStr();
   const [currentYear, currentMonth] = todayStr.split("-").map(Number);
   const defaultStart = `${currentYear}-${String(currentMonth).padStart(2, "0")}-01`;
   const defaultEnd = todayStr;
 
+  // Cached students for immediate preselection
+  const initialCachedStudents = useMemo(() => dataService.getCachedStudents() || [], []);
+
+  const initialChapter = useMemo(() => {
+    if (urlChapter) return normalizeChapter(urlChapter);
+    if (urlStudentId) {
+      const cached = initialCachedStudents.find((s) => (s.uid || s.id) === urlStudentId);
+      if (cached) return normalizeChapter(cached.chapter || cached.profile?.chapter);
+    }
+    return "Mundela";
+  }, [urlChapter, urlStudentId, initialCachedStudents]);
+
   // Form State
-  const [selectedChapter, setSelectedChapter] = useState("Mundela");
-  const [students, setStudents] = useState(() => dataService.getCachedStudents() || []);
-  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [selectedChapter, setSelectedChapter] = useState(initialChapter);
+  const [students, setStudents] = useState(initialCachedStudents);
+  const [selectedStudentId, setSelectedStudentId] = useState(urlStudentId || "");
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(defaultEnd);
+
+  // Fee State for Selected Student
+  const [feeInfo, setFeeInfo] = useState(null);
+  const [loadingFee, setLoadingFee] = useState(false);
+  const [pendingFeeInput, setPendingFeeInput] = useState("");
 
   // Status & Preview State
   const [generating, setGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [reportResult, setReportResult] = useState(null);
 
-  // Subscribe to students list
+  // Derive fee year and fee month from Start Date (Requirements 1 & 6)
+  const [feeYear, feeMonth] = useMemo(() => {
+    if (!startDate) {
+      const today = new Date();
+      return [today.getFullYear(), today.getMonth() + 1];
+    }
+    const parts = startDate.split("-").map(Number);
+    return [parts[0] || currentYear, parts[1] || currentMonth];
+  }, [startDate, currentYear, currentMonth]);
+
+  // Subscribe to students list & keep preselection active
   useEffect(() => {
     if (!currentUser?.uid) return;
     const unsub = dataService.subscribeToStudents(currentUser.uid, (freshList) => {
-      setStudents(freshList || []);
+      const list = freshList || [];
+      setStudents(list);
+
+      if (urlStudentId) {
+        const matching = list.find((s) => (s.uid || s.id) === urlStudentId);
+        if (matching) {
+          setSelectedStudentId(urlStudentId);
+          const targetChap = normalizeChapter(matching.chapter || matching.profile?.chapter || urlChapter);
+          setSelectedChapter(targetChap);
+        }
+      }
     });
     return () => {
       if (typeof unsub === "function") unsub();
     };
-  }, [currentUser?.uid]);
+  }, [currentUser?.uid, urlStudentId, urlChapter]);
 
   // Filter students by selected chapter
   const chapterStudents = useMemo(() => {
     return (students || []).filter((s) => isStudentInChapter(s, selectedChapter));
   }, [students, selectedChapter]);
 
-  // When chapter changes, clear studentId if not in newly selected chapter
+  // When chapter changes manually, clear studentId if not in newly selected chapter
   const handleChapterChange = (newChapter) => {
     setSelectedChapter(newChapter);
     setReportResult(null);
@@ -123,12 +164,46 @@ export const StudentReports = () => {
     return chapterStudents.find((s) => (s.uid || s.id) === selectedStudentId) || null;
   }, [chapterStudents, selectedStudentId]);
 
+  // Load fee info for the selected student based on Start Date's month and year
+  useEffect(() => {
+    if (!selectedStudentId || !feeYear || !feeMonth) {
+      setFeeInfo(null);
+      setPendingFeeInput("");
+      return;
+    }
+
+    let isMounted = true;
+    setLoadingFee(true);
+
+    studentReportService
+      .getFeeForMonth(selectedStudentId, feeYear, feeMonth)
+      .then((info) => {
+        if (!isMounted) return;
+        setFeeInfo(info);
+        if (info.status === "Paid") {
+          setPendingFeeInput("");
+        } else {
+          setPendingFeeInput(info.pendingAmount > 0 ? String(info.pendingAmount) : "");
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to fetch fee status for student:", err);
+        if (isMounted) setFeeInfo(null);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingFee(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedStudentId, feeYear, feeMonth]);
+
   // Quick date presets
   const applyPreset = (preset) => {
     const today = new Date();
     const y = today.getFullYear();
     const m = today.getMonth() + 1;
-    const d = today.getDate();
 
     if (preset === "current-month") {
       setStartDate(`${y}-${String(m).padStart(2, "0")}-01`);
@@ -179,6 +254,15 @@ export const StudentReports = () => {
       return;
     }
 
+    // Validate pending fee amount if entered (optional, trainer can generate report without entering it)
+    if (feeInfo && feeInfo.status !== "Paid" && pendingFeeInput !== "") {
+      const parsedPending = parseFloat(pendingFeeInput);
+      if (isNaN(parsedPending) || parsedPending < 0) {
+        setErrorMsg("Please enter a valid non-negative pending amount.");
+        return;
+      }
+    }
+
     setGenerating(true);
 
     try {
@@ -187,7 +271,8 @@ export const StudentReports = () => {
         chapter: selectedChapter,
         startDate,
         endDate,
-        trainerName: currentUser?.fullName || "Trainer"
+        trainerName: currentUser?.fullName || "Trainer",
+        customPendingAmount: feeInfo?.status === "Paid" ? 0 : pendingFeeInput
       });
 
       setReportResult(result);
@@ -342,11 +427,9 @@ export const StudentReports = () => {
                   {chapterStudents.map((s) => {
                     const sid = s.uid || s.id;
                     const sname = s.fullName || s.name || "Student";
-                    const sphone = s.phone ? ` (${s.phone})` : "";
                     return (
                       <option key={sid} value={sid}>
                         {sname}
-                        {sphone}
                       </option>
                     );
                   })}
@@ -506,6 +589,101 @@ export const StudentReports = () => {
             </div>
           </div>
 
+          {/* F. Compact Fee Details Section (Requirement 1: Placed below Start/End Date, above Generate button) */}
+          {selectedStudentId && (
+            <div
+              style={{
+                background: "#f0fdf4",
+                border: "1.5px solid #bbf7d0",
+                borderRadius: "14px",
+                padding: "10px 14px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+                boxSizing: "border-box"
+              }}
+            >
+              {/* Compact Fee Status Row */}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "8px"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#143e23" }}>
+                    {feeInfo?.monthLabel ? `${feeInfo.monthLabel.split(" ")[0]} Fee:` : "Fee Status:"}
+                  </span>
+                  {loadingFee ? (
+                    <span style={{ fontSize: "0.8rem", color: "#64748b" }}>Checking fee...</span>
+                  ) : (
+                    <span
+                      style={{
+                        fontSize: "0.82rem",
+                        fontWeight: 800,
+                        padding: "2px 8px",
+                        borderRadius: "10px",
+                        background:
+                          feeInfo?.status === "Paid"
+                            ? "#dcfce7"
+                            : feeInfo?.status === "Partially Paid"
+                            ? "#fef3c7"
+                            : "#fee2e2",
+                        color:
+                          feeInfo?.status === "Paid"
+                            ? "#15803d"
+                            : feeInfo?.status === "Partially Paid"
+                            ? "#b45309"
+                            : "#b91c1c"
+                      }}
+                    >
+                      {feeInfo?.status || "Pending"}
+                    </span>
+                  )}
+                </div>
+
+                {feeInfo?.status === "Paid" && feeInfo?.paidAmount > 0 && (
+                  <span style={{ fontSize: "0.82rem", color: "#15803d", fontWeight: 600 }}>
+                    Paid Rs. {feeInfo.paidAmount.toLocaleString()} {feeInfo.paymentDate && feeInfo.paymentDate !== "—" && feeInfo.paymentDate !== "-" ? `(${feeInfo.paymentDate})` : ""}
+                  </span>
+                )}
+              </div>
+
+              {/* Optional Pending Amount Input (Shown only when Pending/Partially Paid) */}
+              {feeInfo && feeInfo.status !== "Paid" && (
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "2px" }}>
+                  <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "#475569", whiteSpace: "nowrap" }}>
+                    Pending Amount (₹) <span style={{ fontWeight: 400, color: "#64748b" }}>(optional)</span>:
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={pendingFeeInput}
+                    onChange={(e) => setPendingFeeInput(e.target.value)}
+                    placeholder="Optional amount"
+                    style={{
+                      width: "140px",
+                      padding: "6px 10px",
+                      borderRadius: "8px",
+                      border: "1.5px solid #cbd5e1",
+                      background: "#ffffff",
+                      fontSize: "0.85rem",
+                      fontWeight: 600,
+                      color: "#0f172a",
+                      boxSizing: "border-box"
+                    }}
+                  />
+                  <span style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                    Type amount to add in report.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Error Message Banner */}
           {errorMsg && (
             <div
@@ -526,7 +704,7 @@ export const StudentReports = () => {
             </div>
           )}
 
-          {/* F. Generate Report Button */}
+          {/* G. Generate Report Button */}
           <button
             type="button"
             onClick={handleGenerateReport}
@@ -562,157 +740,8 @@ export const StudentReports = () => {
             )}
           </button>
         </div>
-
-        {/* Live Preview / Success Summary Card */}
-        {reportResult && (
-          <div
-            style={{
-              background: "#ffffff",
-              borderRadius: "20px",
-              padding: "22px 20px",
-              border: "1.5px solid #a7f3d0",
-              boxShadow: "0 6px 24px rgba(16, 185, 129, 0.08)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "18px",
-              boxSizing: "border-box"
-            }}
-          >
-            {/* Success Header */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <CheckCircle2 size={24} style={{ color: "#16a34a" }} />
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "#143e23" }}>
-                    Report Generated
-                  </h3>
-                  <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                    {reportResult.fileName}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleGenerateReport}
-                disabled={generating}
-                style={{
-                  background: "#e2f1e7",
-                  border: "none",
-                  color: "#143e23",
-                  borderRadius: "20px",
-                  padding: "6px 14px",
-                  fontSize: "0.82rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px"
-                }}
-              >
-                <Download size={14} />
-                <span>Download Again</span>
-              </button>
-            </div>
-
-            {/* Score Highlight Card */}
-            <div
-              style={{
-                background: "#ecfdf5",
-                borderRadius: "16px",
-                padding: "16px",
-                border: "1px solid #a7f3d0",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: "12px"
-              }}
-            >
-              <div>
-                <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#065f46", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  Consistency Score
-                </span>
-                <div style={{ fontSize: "2rem", fontWeight: 900, color: "#143e23", lineHeight: 1.1 }}>
-                  {reportResult.scoreData.overallScore} <span style={{ fontSize: "1rem", color: "#64748b", fontWeight: 600 }}>/ 100</span>
-                </div>
-                <span
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                    color:
-                      reportResult.scoreData.overallScore >= 80
-                        ? "#15803d"
-                        : reportResult.scoreData.overallScore >= 50
-                        ? "#b45309"
-                        : "#c2410c"
-                  }}
-                >
-                  {reportResult.scoreData.interpretation}
-                </span>
-              </div>
-
-              <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-                <div style={{ textAlign: "center" }}>
-                  <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#1e293b" }}>
-                    {reportResult.attendanceStats.attendancePct}%
-                  </div>
-                  <span style={{ fontSize: "0.72rem", color: "#64748b" }}>Attendance</span>
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#1e293b" }}>
-                    {reportResult.workoutStats.completionPercentage}%
-                  </div>
-                  <span style={{ fontSize: "0.72rem", color: "#64748b" }}>Workouts</span>
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <div style={{ fontSize: "1.1rem", fontWeight: 800, color: reportResult.feeSummary.status === "Paid" ? "#15803d" : "#ea580c" }}>
-                    {reportResult.feeSummary.status}
-                  </div>
-                  <span style={{ fontSize: "0.72rem", color: "#64748b" }}>Fee Status</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Stats Grid */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-                gap: "10px"
-              }}
-            >
-              <div style={{ background: "#f8faf9", borderRadius: "12px", padding: "10px 12px", border: "1px solid #e2e8f0" }}>
-                <span style={{ fontSize: "0.72rem", color: "#64748b", display: "block" }}>Classes Attended</span>
-                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
-                  {reportResult.attendanceStats.attended} of {reportResult.attendanceStats.totalScheduled}
-                </strong>
-              </div>
-
-              <div style={{ background: "#f8faf9", borderRadius: "12px", padding: "10px 12px", border: "1px solid #e2e8f0" }}>
-                <span style={{ fontSize: "0.72rem", color: "#64748b", display: "block" }}>Workouts Completed</span>
-                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
-                  {reportResult.workoutStats.completedWorkoutEntries} of {reportResult.workoutStats.totalAssignedWorkoutEntries}
-                </strong>
-              </div>
-
-              <div style={{ background: "#f8faf9", borderRadius: "12px", padding: "10px 12px", border: "1px solid #e2e8f0" }}>
-                <span style={{ fontSize: "0.72rem", color: "#64748b", display: "block" }}>Longest Streak</span>
-                <strong style={{ fontSize: "1rem", color: "#0f172a" }}>
-                  {reportResult.workoutStats.longestStreak} consecutive days
-                </strong>
-              </div>
-
-              <div style={{ background: "#f8faf9", borderRadius: "12px", padding: "10px 12px", border: "1px solid #e2e8f0" }}>
-                <span style={{ fontSize: "0.72rem", color: "#64748b", display: "block" }}>Current Month Fee</span>
-                <strong style={{ fontSize: "1rem", color: reportResult.feeSummary.status === "Paid" ? "#16a34a" : "#ea580c" }}>
-                  {reportResult.feeSummary.status === "Paid" ? "Fully Paid" : `Rs. ${reportResult.feeSummary.pendingAmount} pending`}
-                </strong>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
 };
+

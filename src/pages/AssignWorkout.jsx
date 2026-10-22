@@ -10,12 +10,16 @@ import {
   getLocalTodayStr,
   getDateRange,
   formatDisplayDate,
+  formatShortDisplayDate,
+  formatCompactRange,
   resolveTargetType,
   resolveTargetValue,
   getExerciseTargetDisplay,
   formatSetsDisplay,
   formatExerciseSummary,
-  isStudentInChapter
+  isStudentInChapter,
+  getAssignedExercisesForDate,
+  isExerciseEffectiveOnDate
 } from "../services/workoutPlanService";
 import {
   Plus,
@@ -284,6 +288,8 @@ function StudentSelect({
         disabled={disabled}
         style={{
           ...S.select,
+          borderRadius: "14px",
+          fontWeight: 600,
           opacity: disabled ? 0.75 : 1,
           cursor: disabled ? "not-allowed" : "pointer",
           backgroundColor: disabled ? "#f8fafc" : "#ffffff"
@@ -331,7 +337,7 @@ function StudentSelect({
 
 // ─── Date Picker Pill Component ─────────────────────────────────────────────
 
-function DatePickerPill({ value, onChange, min }) {
+function DatePickerPill({ value, onChange, min, max }) {
   return (
     <div style={S.dateInputContainer}>
       <Calendar size={18} style={{ color: "#15803d", flexShrink: 0 }} />
@@ -339,6 +345,7 @@ function DatePickerPill({ value, onChange, min }) {
         type="date"
         value={value}
         min={min}
+        max={max}
         onChange={(e) => onChange(e.target.value)}
         style={S.dateInput}
       />
@@ -391,11 +398,23 @@ function ChapterSelector({ value, onChange, compact = false }) {
   );
 }
 
-// ─── Exercise Card Component ─────────────────────────────────────────────────
-
-function ExerciseCard({ ex, index, onChange, onRemove, canRemove }) {
+function ExerciseCard({
+  ex,
+  index,
+  onChange,
+  onRemove,
+  canRemove,
+  isEditing = false,
+  basketStartDate = "",
+  basketEndDate = "",
+  todayStr = ""
+}) {
   const currentTargetType = resolveTargetType(ex);
   const currentTargetValue = resolveTargetValue(ex);
+  const minAllowedStart = (isEditing && ex.isNew)
+    ? (todayStr > basketStartDate ? todayStr : basketStartDate)
+    : (basketStartDate || todayStr);
+  const defaultBasketEnd = basketEndDate || todayStr;
 
   return (
     <div style={S.exCard}>
@@ -578,6 +597,164 @@ function ExerciseCard({ ex, index, onChange, onRemove, canRemove }) {
           onChange={(e) => onChange({ ...ex, notes: e.target.value })}
         />
       </div>
+
+      {/* Optional "Use Custom Schedule" Toggle */}
+      <div style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+        <input
+          type="checkbox"
+          id={`custom_schedule_${ex.id || index}`}
+          checked={Boolean(ex.useCustomSchedule)}
+          onChange={(e) => {
+            const checked = e.target.checked;
+            if (checked) {
+              let defStart = todayStr;
+              if (minAllowedStart && defStart < minAllowedStart) defStart = minAllowedStart;
+              if (defaultBasketEnd && defStart > defaultBasketEnd) defStart = defaultBasketEnd;
+              onChange({
+                ...ex,
+                useCustomSchedule: true,
+                effectiveStartDate: defStart,
+                effectiveEndDate: defaultBasketEnd
+              });
+            } else {
+              const defStart = (isEditing && ex.isNew)
+                ? (todayStr > basketStartDate ? todayStr : basketStartDate)
+                : (basketStartDate || todayStr);
+              onChange({
+                ...ex,
+                useCustomSchedule: false,
+                effectiveStartDate: defStart,
+                effectiveEndDate: defaultBasketEnd
+              });
+            }
+          }}
+          style={{
+            width: "16px",
+            height: "16px",
+            accentColor: "#15803d",
+            cursor: "pointer",
+            margin: 0
+          }}
+        />
+        <label
+          htmlFor={`custom_schedule_${ex.id || index}`}
+          style={{
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            color: "#1e3a5f",
+            cursor: "pointer",
+            userSelect: "none"
+          }}
+        >
+          Use Custom Schedule
+        </label>
+      </div>
+
+      {ex.useCustomSchedule && (
+        <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1.5px dashed #cbd5e1" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", width: "100%", boxSizing: "border-box" }}>
+            <div style={{ minWidth: 0, overflow: "hidden" }}>
+              <label style={{ ...S.exFieldLabel, fontSize: "0.80rem", marginBottom: "3px" }}>Start</label>
+              <div
+                style={{
+                  width: "100%",
+                  height: "38px",
+                  display: "flex",
+                  alignItems: "center",
+                  borderRadius: "20px",
+                  border: "1.5px solid #cbd5e1",
+                  background: "#ffffff",
+                  padding: "0 8px",
+                  boxSizing: "border-box",
+                  gap: "6px"
+                }}
+              >
+                <Calendar size={14} style={{ color: "#15803d", flexShrink: 0 }} />
+                <input
+                  type="date"
+                  value={ex.effectiveStartDate || minAllowedStart}
+                  min={minAllowedStart}
+                  max={ex.effectiveEndDate || defaultBasketEnd}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    let nextEnd = ex.effectiveEndDate || defaultBasketEnd;
+                    if (val > nextEnd) {
+                      nextEnd = (defaultBasketEnd && val > defaultBasketEnd) ? defaultBasketEnd : val;
+                    }
+                    onChange({
+                      ...ex,
+                      effectiveStartDate: val,
+                      effectiveEndDate: nextEnd
+                    });
+                  }}
+                  style={{
+                    width: "100%",
+                    minWidth: 0,
+                    padding: "4px 0",
+                    background: "transparent",
+                    border: "none",
+                    color: "#0f172a",
+                    fontSize: "0.80rem",
+                    fontWeight: 600,
+                    outline: "none",
+                    cursor: "pointer",
+                    colorScheme: "light",
+                    fontFamily: "'Inter', system-ui, sans-serif"
+                  }}
+                />
+              </div>
+            </div>
+            <div style={{ minWidth: 0, overflow: "hidden" }}>
+              <label style={{ ...S.exFieldLabel, fontSize: "0.80rem", marginBottom: "3px" }}>End</label>
+              <div
+                style={{
+                  width: "100%",
+                  height: "38px",
+                  display: "flex",
+                  alignItems: "center",
+                  borderRadius: "20px",
+                  border: "1.5px solid #cbd5e1",
+                  background: "#ffffff",
+                  padding: "0 8px",
+                  boxSizing: "border-box",
+                  gap: "6px"
+                }}
+              >
+                <Calendar size={14} style={{ color: "#15803d", flexShrink: 0 }} />
+                <input
+                  type="date"
+                  value={ex.effectiveEndDate || defaultBasketEnd}
+                  min={ex.effectiveStartDate || minAllowedStart}
+                  max={defaultBasketEnd || undefined}
+                  onChange={(e) => {
+                    onChange({
+                      ...ex,
+                      effectiveEndDate: e.target.value
+                    });
+                  }}
+                  style={{
+                    width: "100%",
+                    minWidth: 0,
+                    padding: "4px 0",
+                    background: "transparent",
+                    border: "none",
+                    color: "#0f172a",
+                    fontSize: "0.80rem",
+                    fontWeight: 600,
+                    outline: "none",
+                    cursor: "pointer",
+                    colorScheme: "light",
+                    fontFamily: "'Inter', system-ui, sans-serif"
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+          <p style={{ fontSize: "0.74rem", color: "#64748b", margin: "6px 0 0 2px", lineHeight: 1.35, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            Active from {formatShortDisplayDate(ex.effectiveStartDate || minAllowedStart)} to {formatShortDisplayDate(ex.effectiveEndDate || defaultBasketEnd)}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -635,13 +812,13 @@ function AssignTab({
   const [endDate, setEndDate] = useState(
     editingPlan?.endDate || prefill?.endDate || todayStr
   );
-  const [exercises, setExercises] = useState(
-    editingPlan?.exercises ||
-    prefill?.exercises ||
-    [{ id: genId(), name: "", targetType: "reps", targetValue: "", repetitions: "", duration: "", sets: "", notes: "" }]
-  );
-  const [overallNotes, setOverallNotes] = useState(
-    editingPlan?.overallNotes || prefill?.overallNotes || ""
+  const [exercises, setExercises] = useState(() => {
+    const raw = editingPlan?.exercises || prefill?.exercises;
+    if (raw && raw.length > 0) return raw;
+    return [{ id: genId(), name: "", targetType: "reps", targetValue: "", repetitions: "", duration: "", sets: "", notes: "", useCustomSchedule: false, isNew: false }];
+  });
+  const [diet, setDiet] = useState(
+    editingPlan?.diet || editingPlan?.overallNotes || prefill?.diet || prefill?.overallNotes || ""
   );
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
@@ -657,10 +834,13 @@ function AssignTab({
           ...e,
           id: e.exerciseId || e.id || genId(),
           targetType: resolveTargetType(e),
-          targetValue: resolveTargetValue(e)
+          targetValue: resolveTargetValue(e),
+          useCustomSchedule: Boolean(e.useCustomSchedule),
+          effectiveStartDate: e.effectiveStartDate || editingPlan.startDate || todayStr,
+          effectiveEndDate: e.effectiveEndDate || editingPlan.endDate || todayStr
         }))
       );
-      setOverallNotes(editingPlan.overallNotes || "");
+      setDiet(editingPlan.diet || editingPlan.overallNotes || "");
       setErrors({});
     } else if (prefill) {
       if (prefill.studentId) setStudentId(prefill.studentId);
@@ -671,16 +851,42 @@ function AssignTab({
           ...e,
           id: genId(),
           targetType: resolveTargetType(e),
-          targetValue: resolveTargetValue(e)
+          targetValue: resolveTargetValue(e),
+          effectiveStartDate: prefill.startDate || todayStr,
+          effectiveEndDate: prefill.endDate || todayStr
         })));
       }
-      if (prefill.overallNotes !== undefined) setOverallNotes(prefill.overallNotes);
+      if (prefill.diet !== undefined || prefill.overallNotes !== undefined) {
+        setDiet(prefill.diet || prefill.overallNotes || "");
+      }
       setErrors({});
     }
   }, [editingPlan, prefill, todayStr]);
 
   const addExercise = () => {
-    setExercises(prev => [...prev, { id: genId(), name: "", targetType: "reps", targetValue: "", repetitions: "", duration: "", sets: "", notes: "" }]);
+    const isEdit = Boolean(editingPlan);
+    const basketStart = isEdit ? (editingPlan.startDate || startDate || todayStr) : (startDate || todayStr);
+    const basketEnd = isEdit ? (editingPlan.endDate || endDate || todayStr) : (endDate || todayStr);
+    const defaultStart = isEdit ? (todayStr > basketStart ? todayStr : basketStart) : basketStart;
+    const defaultEnd = basketEnd;
+
+    setExercises(prev => [
+      ...prev,
+      {
+        id: genId(),
+        name: "",
+        targetType: "reps",
+        targetValue: "",
+        repetitions: "",
+        duration: "",
+        sets: "",
+        notes: "",
+        useCustomSchedule: false,
+        effectiveStartDate: defaultStart,
+        effectiveEndDate: defaultEnd,
+        isNew: isEdit
+      }
+    ]);
   };
 
   const updateExercise = (idx, updated) => {
@@ -707,6 +913,31 @@ function AssignTab({
     const validExs = exercises.filter(ex => ex.name.trim());
     if (validExs.length === 0) {
       e.exercises = "Add at least one exercise with a name.";
+    } else if (editingPlan) {
+      for (let i = 0; i < exercises.length; i++) {
+        const ex = exercises[i];
+        if (ex.isNew && ex.name.trim()) {
+          const exStart = ex.effectiveStartDate;
+          const exEnd = ex.effectiveEndDate;
+          const basketEnd = editingPlan.endDate || endDate;
+          if (!exStart) {
+            e.exercises = `Asana ${i + 1}: Start date is required.`;
+            break;
+          } else if (exStart < todayStr) {
+            e.exercises = `Asana ${i + 1}: Start date cannot be earlier than today (${formatShortDisplayDate(todayStr)}).`;
+            break;
+          } else if (!exEnd) {
+            e.exercises = `Asana ${i + 1}: End date is required.`;
+            break;
+          } else if (exEnd < exStart) {
+            e.exercises = `Asana ${i + 1}: End date cannot be before start date.`;
+            break;
+          } else if (basketEnd && exEnd > basketEnd) {
+            e.exercises = `Asana ${i + 1}: End date cannot exceed basket end date (${formatShortDisplayDate(basketEnd)}).`;
+            break;
+          }
+        }
+      }
     }
     return e;
   };
@@ -728,6 +959,38 @@ function AssignTab({
           const tType = resolveTargetType(e);
           const tVal = resolveTargetValue(e);
           const setsVal = (e.sets || "").trim();
+          const isNewExercise = Boolean(e.isNew);
+          const basketStart = editingPlan ? (editingPlan.startDate || startDate || todayStr) : (startDate || todayStr);
+          const basketEnd = editingPlan ? (editingPlan.endDate || endDate || todayStr) : (endDate || todayStr);
+
+          let effectiveStartDate = e.effectiveStartDate || basketStart;
+          let effectiveEndDate = e.effectiveEndDate || basketEnd;
+
+          if (editingPlan) {
+            if (isNewExercise) {
+              effectiveStartDate = e.effectiveStartDate || todayStr;
+              effectiveEndDate = e.effectiveEndDate || basketEnd;
+              if (effectiveStartDate < todayStr) effectiveStartDate = todayStr;
+              if (effectiveEndDate > basketEnd) effectiveEndDate = basketEnd;
+            } else {
+              effectiveStartDate = e.effectiveStartDate || basketStart;
+              // Self-heal: If original asana had clamped end date equal to basketStart while basket runs longer
+              if (!e.effectiveEndDate || (e.effectiveEndDate === basketStart && basketEnd > basketStart)) {
+                effectiveEndDate = basketEnd;
+              } else {
+                effectiveEndDate = e.effectiveEndDate;
+              }
+            }
+          } else {
+            // New basket: default to basket's full date range
+            effectiveStartDate = e.effectiveStartDate || basketStart;
+            effectiveEndDate = e.effectiveEndDate || basketEnd;
+          }
+
+          if (effectiveEndDate < effectiveStartDate) {
+            effectiveEndDate = effectiveStartDate;
+          }
+
           return {
             exerciseId: e.exerciseId || e.id || genId(),
             name: e.name.trim(),
@@ -736,9 +999,13 @@ function AssignTab({
             repetitions: tType === "reps" && tVal ? (tVal.replace(/[^\d.]/g, "") ? `${tVal.replace(/[^\d.]/g, "")} reps` : tVal) : "",
             duration: tType === "duration" && tVal ? (tVal.replace(/[^\d.]/g, "") ? `${tVal.replace(/[^\d.]/g, "")} mins` : tVal) : "",
             sets: setsVal || "",
-            notes: (e.notes || "").trim()
+            notes: (e.notes || "").trim(),
+            effectiveStartDate,
+            effectiveEndDate
           };
         });
+
+      const dietClean = diet.trim();
 
       if (editingPlan) {
         // Edit existing plan in place
@@ -746,7 +1013,8 @@ function AssignTab({
           startDate,
           endDate,
           exercises: cleanExercises,
-          overallNotes: overallNotes.trim()
+          diet: dietClean,
+          overallNotes: dietClean
         };
         await planService.updatePlan(editingPlan.id, updates);
         showToast("Workout plan updated successfully!");
@@ -759,7 +1027,8 @@ function AssignTab({
           startDate,
           endDate,
           exercises: cleanExercises,
-          overallNotes: overallNotes.trim(),
+          diet: dietClean,
+          overallNotes: dietClean,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
@@ -772,8 +1041,8 @@ function AssignTab({
       setStudentId("");
       setStartDate(todayStr);
       setEndDate(todayStr);
-      setExercises([{ id: genId(), name: "", targetType: "reps", targetValue: "", repetitions: "", duration: "", sets: "", notes: "" }]);
-      setOverallNotes("");
+      setExercises([{ id: genId(), name: "", targetType: "reps", targetValue: "", repetitions: "", duration: "", sets: "", notes: "", useCustomSchedule: false, isNew: false }]);
+      setDiet("");
 
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -868,9 +1137,16 @@ function AssignTab({
           <label style={S.label}>Workout start date</label>
           <DatePickerPill
             value={startDate}
+            min={todayStr}
             onChange={(v) => {
               setStartDate(v);
               setErrors(p => ({ ...p, startDate: undefined, endDate: undefined }));
+              setExercises(prev => prev.map(ex => {
+                if (!ex.useCustomSchedule) {
+                  return { ...ex, effectiveStartDate: v };
+                }
+                return ex;
+              }));
             }}
           />
           {errors.startDate && (
@@ -888,6 +1164,12 @@ function AssignTab({
             onChange={(v) => {
               setEndDate(v);
               setErrors(p => ({ ...p, endDate: undefined }));
+              setExercises(prev => prev.map(ex => {
+                if (!ex.useCustomSchedule) {
+                  return { ...ex, effectiveEndDate: v };
+                }
+                return ex;
+              }));
             }}
           />
           {errors.endDate && (
@@ -952,6 +1234,10 @@ function AssignTab({
             onChange={(updated) => updateExercise(idx, updated)}
             onRemove={() => removeExercise(idx)}
             canRemove={exercises.length > 1}
+            isEditing={Boolean(editingPlan)}
+            basketStartDate={editingPlan ? (editingPlan.startDate || startDate) : startDate}
+            basketEndDate={editingPlan ? (editingPlan.endDate || endDate) : endDate}
+            todayStr={todayStr}
           />
         ))}
 
@@ -960,9 +1246,12 @@ function AssignTab({
         </button>
       </div>
 
-      {/* Overall Plan Notes Card */}
+      {/* Diet Card */}
       <div style={S.card}>
-        <h3 style={S.cardTitle}>Overall plan notes</h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+          <h3 style={{ ...S.cardTitle, margin: 0 }}>Diet</h3>
+          <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>Optional</span>
+        </div>
         <textarea
           style={{
             ...S.select,
@@ -972,9 +1261,9 @@ function AssignTab({
             padding: "14px 18px",
             lineHeight: 1.45
           }}
-          placeholder="Additional instructions for the student"
-          value={overallNotes}
-          onChange={(e) => setOverallNotes(e.target.value)}
+          placeholder="Diet plan, meal recommendations, or nutritional guidance for the student"
+          value={diet}
+          onChange={(e) => setDiet(e.target.value)}
         />
       </div>
 
@@ -1290,7 +1579,7 @@ function BasketCard({ plan, studentName, onEdit, onDelete, onCreateSimilar, isTa
         background: "#ffffff",
         borderRadius: "18px",
         padding: "18px 16px",
-        border: isTargetStudent ? "2px solid #15803d" : "1.5px solid #e2e8f0",
+        border: isTargetStudent ? "2.5px solid #15803d" : "2.5px solid #A8E6C5",
         boxShadow: isTargetStudent ? "0 4px 14px rgba(21,128,61,0.12)" : "0 2px 6px rgba(0,0,0,0.02)",
         display: "flex",
         flexDirection: "column",
@@ -1355,37 +1644,101 @@ function BasketCard({ plan, studentName, onEdit, onDelete, onCreateSimilar, isTa
               gap: "10px"
             }}
           >
-            <div style={{ minWidth: 0 }}>
-              <strong style={{ fontSize: "0.92rem", color: "#0f172a", display: "block" }}>
-                {ex.name}
-              </strong>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+                <strong style={{ fontSize: "0.92rem", color: "#0f172a" }}>
+                  {ex.name}
+                </strong>
+                {formatExerciseSummary(ex) && (
+                  <div
+                    style={{
+                      fontSize: "0.82rem",
+                      color: "#475569",
+                      fontWeight: 600,
+                      whiteSpace: "nowrap",
+                      textAlign: "right"
+                    }}
+                  >
+                    {formatExerciseSummary(ex)}
+                  </div>
+                )}
+              </div>
+              {(() => {
+                const effStart = (ex.useCustomSchedule && ex.effectiveStartDate && ex.effectiveStartDate >= plan.startDate)
+                  ? ex.effectiveStartDate
+                  : (!ex.useCustomSchedule ? plan.startDate : (ex.effectiveStartDate || plan.startDate));
+                let effEnd = (ex.useCustomSchedule && ex.effectiveEndDate && ex.effectiveEndDate <= plan.endDate)
+                  ? ex.effectiveEndDate
+                  : (!ex.useCustomSchedule ? plan.endDate : (ex.effectiveEndDate || plan.endDate));
+                if (effEnd === plan.startDate && plan.endDate > plan.startDate && !ex.isNew && !ex.useCustomSchedule) {
+                  effEnd = plan.endDate;
+                }
+                const rangeLabel = formatCompactRange(effStart, effEnd);
+                if (!rangeLabel) return null;
+                return (
+                  <div style={{ marginTop: "4px" }}>
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        color: "#166534",
+                        background: "#e2f1e7",
+                        padding: "2px 8px",
+                        borderRadius: "8px",
+                        fontWeight: 700,
+                        display: "inline-block",
+                        whiteSpace: "nowrap",
+                        letterSpacing: "0.02em"
+                      }}
+                    >
+                      {rangeLabel}
+                    </span>
+                  </div>
+                );
+              })()}
               {ex.notes && (
-                <span style={{ fontSize: "0.76rem", color: "#64748b", fontStyle: "italic", display: "block" }}>
+                <span style={{ fontSize: "0.76rem", color: "#64748b", fontStyle: "italic", display: "block", marginTop: "3px" }}>
                   {ex.notes}
                 </span>
               )}
             </div>
-            {formatExerciseSummary(ex) ? (
-              <div
-                style={{
-                  fontSize: "0.82rem",
-                  color: "#475569",
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
-                  textAlign: "right"
-                }}
-              >
-                {formatExerciseSummary(ex)}
-              </div>
-            ) : null}
           </div>
         ))}
       </div>
 
-      {plan.overallNotes && (
-        <p style={{ fontSize: "0.82rem", color: "#64748b", margin: "2px 0 2px 4px", fontStyle: "italic" }}>
-          "{plan.overallNotes}"
-        </p>
+      {(plan.diet || plan.overallNotes) && (
+        <div
+          style={{
+            marginTop: "12px",
+            padding: "12px 14px",
+            background: "#f8fafc",
+            borderRadius: "12px",
+            border: "1px solid #e2e8f0"
+          }}
+        >
+          <h4
+            style={{
+              fontSize: "0.82rem",
+              fontWeight: 800,
+              color: "#143e23",
+              margin: "0 0 6px 0",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em"
+            }}
+          >
+            Diet
+          </h4>
+          <p
+            style={{
+              fontSize: "0.88rem",
+              color: "#334155",
+              margin: 0,
+              lineHeight: 1.5,
+              whiteSpace: "pre-line"
+            }}
+          >
+            {plan.diet || plan.overallNotes}
+          </p>
+        </div>
       )}
 
       {/* Action Buttons Row: [Create Similar Plan] [Edit Icon] [Delete Icon] */}
@@ -1485,64 +1838,14 @@ function CompletionTab({
   const [uncheckDates, setUncheckDates] = useState(new Set());
   const [submitting, setSubmitting] = useState(false);
 
-  // Long press tracking for completed dates (2 seconds) with scrolling detection
-  const touchStartRef = useRef({ x: 0, y: 0, dateStr: null });
-  const longPressTimerRef = useRef(null);
-  const didLongPressRef = useRef(false);
 
-  const clearLongPress = useCallback(() => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  }, []);
-
-  const handlePointerDownCompleted = useCallback((dateStr, e) => {
-    clearLongPress();
-    didLongPressRef.current = false;
-    const x = e.clientX ?? (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-    const y = e.clientY ?? (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
-    touchStartRef.current = { x, y, dateStr };
-
-    // Trigger unlock after finger remains stationary for 2 full seconds
-    longPressTimerRef.current = setTimeout(() => {
-      didLongPressRef.current = true;
-      try {
-        if (typeof navigator !== "undefined" && navigator.vibrate) {
-          navigator.vibrate(60);
-        }
-      } catch (err) {}
-      setUncheckDates(prev => {
-        const next = new Set(prev);
-        next.add(dateStr);
-        return next;
-      });
-      showToast("Workout marked as pending");
-    }, 2000);
-  }, [clearLongPress, showToast]);
-
-  const handlePointerMoveCompleted = useCallback((e) => {
-    if (!longPressTimerRef.current) return;
-    const x = e.clientX ?? (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-    const y = e.clientY ?? (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
-    const dist = Math.hypot(x - touchStartRef.current.x, y - touchStartRef.current.y);
-    // If finger moves more than 8 pixels, user is scrolling: cancel long press immediately!
-    if (dist > 8) {
-      clearLongPress();
-    }
-  }, [clearLongPress]);
-
-  const handlePointerUpCompleted = useCallback(() => {
-    clearLongPress();
-    setTimeout(() => {
-      didLongPressRef.current = false;
-    }, 150);
-  }, [clearLongPress]);
 
   const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
   ];
+
+  const todayStr = getLocalTodayStr();
 
   // Filter students for Completion tab by selected chapter
   const chapterStudents = useMemo(() => {
@@ -1585,22 +1888,32 @@ function CompletionTab({
   const assignedDates = useMemo(() => {
     const s = new Set();
     plans.forEach(plan => {
-      getDateRange(plan.startDate, plan.endDate).forEach(d => s.add(d));
+      if (plan.status === "deleted" || plan.status === "archived" || plan.active === false) return;
+      if (!plan.startDate || !plan.endDate) return;
+      getDateRange(plan.startDate, plan.endDate).forEach(d => {
+        s.add(d);
+      });
     });
     return s;
   }, [plans]);
 
-  // Set of dates where all assigned exercises are completed in database
+  // Set of dates where all assigned exercises for that date are completed in database
   const completedDates = useMemo(() => {
     const s = new Set();
     plans.forEach(plan => {
+      if (plan.status === "deleted" || plan.status === "archived" || plan.active === false) return;
       const dates = getDateRange(plan.startDate, plan.endDate);
       dates.forEach(d => {
-        const planExs = plan.exercises || [];
-        if (planExs.length === 0) return;
-        const allDone = planExs.every(ex => {
-          const docId = planService.completionDocId(plan.id, ex.exerciseId, d);
-          return completions.some(c => c.id === docId);
+        const assignedExs = getAssignedExercisesForDate(plan, d);
+        if (assignedExs.length === 0) return;
+        const allDone = assignedExs.every(ex => {
+          const exId = ex.exerciseId || ex.id;
+          const docId = planService.completionDocId(plan.id, exId, d);
+          return completions.some(c => 
+            (c.id === docId || (c.exerciseId === exId && c.date === d) || (c.planId === plan.id && c.date === d && (c.exerciseId === exId || c.exerciseName === ex.name)))
+            && c.completed !== false 
+            && c.status !== "pending"
+          );
         });
         if (allDone) s.add(d);
       });
@@ -1635,27 +1948,79 @@ function CompletionTab({
     return `${calYear}-${m}-${d}`;
   };
 
+  const longPressTimerRef = useRef(null);
+  const touchStartPosRef = useRef({ x: 0, y: 0 });
+  const didTriggerLongPressRef = useRef(false);
+
+  const startLongPress = (dateStr) => {
+    didTriggerLongPressRef.current = false;
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+    }
+    longPressTimerRef.current = setTimeout(() => {
+      didTriggerLongPressRef.current = true;
+      try {
+        if (typeof window !== "undefined" && window.navigator && typeof window.navigator.vibrate === "function") {
+          window.navigator.vibrate(50);
+        }
+      } catch (e) {}
+      setUncheckDates(prev => {
+        const next = new Set(prev);
+        next.add(dateStr);
+        return next;
+      });
+      setSelectedDates(prev => {
+        if (prev.has(dateStr)) {
+          const next = new Set(prev);
+          next.delete(dateStr);
+          return next;
+        }
+        return prev;
+      });
+      // Do not display any toast or snackbar notification when the date enters pending state
+    }, 1500);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
   const handleDateClick = (dateStr) => {
-    if (!assignedDates.has(dateStr)) return; // Only assigned dates are selectable
-    if (didLongPressRef.current) return; // Prevent accidental tap right after 2s long press
-
-    const isDone = completedDates.has(dateStr);
-    const isUnchecked = uncheckDates.has(dateStr);
-
-    // If it's a completed date that has NOT been unlocked into pending:
-    if (isDone && !isUnchecked) {
-      // Ordinary tap does not uncheck; inform user
-      showToast("Press and hold for 2 seconds to edit.");
+    if (didTriggerLongPressRef.current) {
+      didTriggerLongPressRef.current = false;
       return;
     }
 
-    // Pending date (or date newly unlocked to pending): normal select / deselect
-    setSelectedDates(prev => {
-      const next = new Set(prev);
-      if (next.has(dateStr)) next.delete(dateStr);
-      else next.add(dateStr);
-      return next;
-    });
+    if (!assignedDates.has(dateStr)) return; // Only assigned dates are selectable
+    if (dateStr > todayStr) {
+      return;
+    }
+
+    const isOriginalDone = completedDates.has(dateStr);
+    const isUnchecked = uncheckDates.has(dateStr);
+    const isSelected = selectedDates.has(dateStr);
+
+    if (isSelected) {
+      // Newly selected pending date -> unselect it
+      setSelectedDates(prev => {
+        const next = new Set(prev);
+        next.delete(dateStr);
+        return next;
+      });
+    } else if (isOriginalDone && !isUnchecked) {
+      // Normal tap on completed date must NOT change its status
+      return;
+    } else {
+      // Available pending date -> select to mark completed
+      setSelectedDates(prev => {
+        const next = new Set(prev);
+        next.add(dateStr);
+        return next;
+      });
+    }
   };
 
   const toggleDate = (day) => {
@@ -1677,43 +2042,68 @@ function CompletionTab({
     setSubmitting(true);
 
     try {
-      // 1. Save new completions for selected pending dates
+      // 1. Save new completions for selected pending dates with decoupled metadata
       const addRecords = [];
       for (const dateStr of selectedDates) {
+        if (dateStr > todayStr) continue; // Future dates protection
         plans.forEach(plan => {
-          const dates = getDateRange(plan.startDate, plan.endDate);
-          if (dates.includes(dateStr)) {
-            (plan.exercises || []).forEach(ex => {
-              addRecords.push({
-                planId: plan.id,
-                exerciseId: ex.exerciseId,
-                date: dateStr,
-                studentId: selectedStudentId,
-                completedBy: "trainer",
-                trainerId: currentUser.uid
-              });
+          const assignedExs = getAssignedExercisesForDate(plan, dateStr);
+          assignedExs.forEach(ex => {
+            const exId = ex.exerciseId || ex.id;
+            addRecords.push({
+              planId: plan.id,
+              exerciseId: exId,
+              exerciseName: (ex.name || "").trim(),
+              targetSummary: formatExerciseSummary(ex) || "",
+              planStartDate: plan.startDate || "",
+              planEndDate: plan.endDate || "",
+              date: dateStr,
+              studentId: selectedStudentId,
+              completedBy: "trainer",
+              trainerId: currentUser.uid
             });
-          }
+          });
         });
       }
 
       // 2. Remove completions for intentionally unchecked previously completed dates
       const removeRecords = [];
+      const uncheckedDateSet = new Set();
       for (const dateStr of uncheckDates) {
-        // If the trainer unlocked it and did NOT re-select it to be completed, remove it
         if (!selectedDates.has(dateStr)) {
+          uncheckedDateSet.add(dateStr);
+          // Root level record ensures removal targets all student completion logs on this date
+          removeRecords.push({
+            date: dateStr,
+            studentId: selectedStudentId
+          });
+
+          // A. Target all loaded completions for this student on this specific date
+          const existingForDate = (completions || []).filter(c => c.date === dateStr && (c.studentId === selectedStudentId || !c.studentId));
+          existingForDate.forEach(c => {
+            removeRecords.push({
+              id: c.id,
+              planId: c.planId,
+              exerciseId: c.exerciseId,
+              date: c.date,
+              studentId: selectedStudentId
+            });
+          });
+
+          // B. Also target assigned exercises across all active plans for this student on this date
           plans.forEach(plan => {
-            const dates = getDateRange(plan.startDate, plan.endDate);
-            if (dates.includes(dateStr)) {
-              (plan.exercises || []).forEach(ex => {
-                removeRecords.push({
-                  planId: plan.id,
-                  exerciseId: ex.exerciseId,
-                  date: dateStr,
-                  studentId: selectedStudentId
-                });
+            const assignedExs = getAssignedExercisesForDate(plan, dateStr);
+            assignedExs.forEach(ex => {
+              const exId = ex.exerciseId || ex.id;
+              const docId = planService.completionDocId(plan.id, exId, dateStr);
+              removeRecords.push({
+                id: docId,
+                planId: plan.id,
+                exerciseId: exId,
+                date: dateStr,
+                studentId: selectedStudentId
               });
-            }
+            });
           });
         }
       }
@@ -1724,6 +2114,30 @@ function CompletionTab({
       if (removeRecords.length > 0) {
         await planService.removeCompletions(removeRecords);
       }
+
+      // Optimistically update local completions state so the UI updates instantly without any flicker
+      const removedIds = new Set(removeRecords.map(r => r.id).filter(Boolean));
+      setCompletions(prev => {
+        let next = prev.filter(c => {
+          if (c.id && removedIds.has(c.id)) return false;
+          if (c.date && uncheckedDateSet.has(c.date) && (!c.studentId || c.studentId === selectedStudentId)) return false;
+          return true;
+        });
+        if (addRecords.length > 0) {
+          const nowIso = new Date().toISOString();
+          const added = addRecords.map(r => ({
+            id: planService.completionDocId(r.planId, r.exerciseId, r.date),
+            ...r,
+            type: "date_range_completion",
+            completed: true,
+            status: "completed",
+            completedAt: nowIso,
+            updatedAt: nowIso
+          }));
+          next = [...next, ...added];
+        }
+        return next;
+      });
 
       setSelectedDates(new Set());
       setUncheckDates(new Set());
@@ -1740,21 +2154,26 @@ function CompletionTab({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <div style={S.card}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "8px" }}>
-          <h2 style={{ ...S.cardTitle, fontSize: "1.35rem", margin: 0 }}>
-            Mark workout completion
-          </h2>
-          <ChapterSelector value={selectedChapter} onChange={onChapterChange} compact />
-        </div>
-        {/* Simplified description */}
-        <p style={{ color: "#64748b", fontSize: "0.85rem", margin: "0 0 16px 0", lineHeight: 1.4 }}>
-          Select the workout dates the student has completed.
-        </p>
+      {/* Chapter Selection Bar */}
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", padding: "0 2px", marginBottom: "2px" }}>
+        <ChapterSelector value={selectedChapter} onChange={onChapterChange} compact />
+      </div>
 
+      <div
+        style={{
+          background: "#ffffff",
+          borderRadius: "20px",
+          padding: "16px 14px 18px 14px",
+          border: "1px solid #e2e8f0",
+          boxShadow: "0 4px 20px rgba(0, 0, 0, 0.04)",
+          boxSizing: "border-box"
+        }}
+      >
         {/* Student Select filtered by chapter */}
-        <div style={{ marginBottom: "20px" }}>
-          <label style={S.label}>Select student</label>
+        <div style={{ marginBottom: "12px" }}>
+          <label style={{ fontSize: "0.92rem", fontWeight: 700, color: "#334155", marginBottom: "6px", display: "block" }}>
+            Select student
+          </label>
           <StudentSelect
             students={chapterStudents}
             value={selectedStudentId}
@@ -1766,28 +2185,28 @@ function CompletionTab({
           />
         </div>
 
-        {/* Calendar Section in Clean White Card */}
-        <div style={{ background: "#ffffff", borderRadius: "16px", padding: "10px 0" }}>
-          {/* Month Header: readable month and year (e.g. October 2026) */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
+        {/* Calendar Section Matching Reference Image */}
+        <div>
+          {/* Month Header: centered between arrows */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "10px 2px 12px 2px" }}>
             <button
               type="button"
               onClick={prevMonth}
-              style={{ background: "none", border: "none", color: "#475569", cursor: "pointer", padding: "6px" }}
+              style={{ background: "none", border: "none", color: "#1e3a5f", cursor: "pointer", padding: "4px 6px", display: "flex", alignItems: "center" }}
               aria-label="Previous month"
             >
-              <ChevronLeft size={22} />
+              <ChevronLeft size={22} strokeWidth={2.5} />
             </button>
-            <strong style={{ color: "#143e23", fontSize: "1.05rem", fontFamily: "'Inter', sans-serif", fontWeight: 800 }}>
+            <strong style={{ color: "#0f172a", fontSize: "1.2rem", fontFamily: "'Outfit', 'Inter', system-ui, sans-serif", fontWeight: 800 }}>
               {MONTH_NAMES[calMonth]} {calYear}
             </strong>
             <button
               type="button"
               onClick={nextMonth}
-              style={{ background: "none", border: "none", color: "#475569", cursor: "pointer", padding: "6px" }}
+              style={{ background: "none", border: "none", color: "#1e3a5f", cursor: "pointer", padding: "4px 6px", display: "flex", alignItems: "center" }}
               aria-label="Next month"
             >
-              <ChevronRight size={22} />
+              <ChevronRight size={22} strokeWidth={2.5} />
             </button>
           </div>
 
@@ -1798,10 +2217,10 @@ function CompletionTab({
                 key={i}
                 style={{
                   textAlign: "center",
-                  fontSize: "0.78rem",
-                  color: "#64748b",
-                  fontWeight: 700,
-                  padding: "4px 0"
+                  fontSize: "0.88rem",
+                  color: "#334155",
+                  fontWeight: 800,
+                  padding: "2px 0"
                 }}
               >
                 {d}
@@ -1809,8 +2228,8 @@ function CompletionTab({
             ))}
           </div>
 
-          {/* Calendar Grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "6px" }}>
+          {/* Calendar Grid: Consistently sized rounded-square cells via aspect-ratio 1 / 1 */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "6px", rowGap: "9px" }}>
             {Array.from({ length: firstDay }).map((_, i) => (
               <div key={`empty-${i}`} />
             ))}
@@ -1819,92 +2238,211 @@ function CompletionTab({
               const day = i + 1;
               const dateStr = formatCalDate(day);
               const isAssigned = assignedDates.has(dateStr);
+              const isUpcoming = dateStr > todayStr;
+              const isToday = dateStr === todayStr;
               const isOriginalCompleted = completedDates.has(dateStr);
               const isUnchecked = uncheckDates.has(dateStr);
-              // Effective status: if unlocked into uncheckDates, it has the exact same visual appearance as an ordinary pending date
-              const isEffectiveCompleted = isOriginalCompleted && !isUnchecked;
               const isSelected = selectedDates.has(dateStr);
+              const isEffectiveCompleted = (isOriginalCompleted && !isUnchecked) || isSelected;
 
               let bg = "#f1f5f9";
               let color = "#94a3b8";
-              let border = "1.5px solid #e2e8f0";
-              let boxShadow = "none";
+              let border = "none";
+              let cursor = "default";
+              let disabled = true;
+              let isScheduled = false;
 
-              if (isAssigned && !isEffectiveCompleted && !isSelected) {
-                // Ordinary pending date
-                bg = "#ffffff";
-                color = "#143e23";
-                border = "1.5px solid #15803d";
-              } else if (isAssigned && !isEffectiveCompleted && isSelected) {
-                // Selected pending date
-                bg = "#143e23";
+              if (isEffectiveCompleted) {
+                // Completed dates: Solid dark-green background, White bold date text
+                bg = "#0d7a3e";
                 color = "#ffffff";
-                border = "2px solid #15803d";
-                boxShadow = "0 2px 6px rgba(20,62,35,0.25)";
-              } else if (isEffectiveCompleted) {
-                // Completed date (standard green, no temporary progress or background change while holding)
-                bg = "#dcfce7";
+                border = "none";
+                cursor = "pointer";
+                disabled = false;
+              } else if (isAssigned && isUpcoming) {
+                // Scheduled future dates: Very pale-green background, Thin light-green border, Dark-green date text, Diagonal light-green corner accent
+                bg = "#ecfdf5";
                 color = "#143e23";
-                border = "1.5px solid #16a34a";
+                border = "1px solid #86efac";
+                cursor = "not-allowed";
+                disabled = true;
+                isScheduled = true;
+              } else if (isAssigned) {
+                // Current date / Available to mark: White background, Prominent bright-green outline, Dark date text
+                bg = "#ffffff";
+                color = "#0f172a";
+                border = "2px solid #16a34a";
+                cursor = "pointer";
+                disabled = false;
+              } else {
+                // Other unavailable dates: Very light-gray background with muted gray text
+                bg = "#f1f5f9";
+                color = "#94a3b8";
+                border = "none";
+                cursor = "default";
+                disabled = true;
               }
 
               return (
                 <button
                   key={day}
                   type="button"
-                  onClick={() => toggleDate(day)}
+                  disabled={disabled}
+                  onClick={() => handleDateClick(dateStr)}
                   onPointerDown={(e) => {
-                    if (isEffectiveCompleted) {
-                      handlePointerDownCompleted(dateStr, e);
+                    if (isOriginalCompleted && !isUnchecked && !isUpcoming) {
+                      touchStartPosRef.current = { x: e.clientX, y: e.clientY };
+                      startLongPress(dateStr);
                     }
                   }}
-                  onPointerMove={handlePointerMoveCompleted}
-                  onPointerUp={handlePointerUpCompleted}
-                  onPointerLeave={handlePointerUpCompleted}
-                  onPointerCancel={handlePointerUpCompleted}
+                  onPointerMove={(e) => {
+                    if (longPressTimerRef.current) {
+                      const dx = Math.abs(e.clientX - touchStartPosRef.current.x);
+                      const dy = Math.abs(e.clientY - touchStartPosRef.current.y);
+                      if (dx > 8 || dy > 8) cancelLongPress();
+                    }
+                  }}
+                  onPointerUp={cancelLongPress}
+                  onPointerCancel={cancelLongPress}
                   onContextMenu={(e) => {
-                    if (isEffectiveCompleted) e.preventDefault();
+                    if (isOriginalCompleted && !isUnchecked) e.preventDefault();
                   }}
                   style={{
                     background: bg,
                     color,
                     border,
-                    borderRadius: "10px",
-                    padding: "10px 4px",
-                    fontSize: "0.9rem",
-                    fontWeight: 700,
-                    cursor: isAssigned ? "pointer" : "default",
+                    borderRadius: "11px",
+                    padding: "0",
+                    fontSize: "0.92rem",
+                    fontWeight: isEffectiveCompleted ? 800 : isAssigned ? 800 : 600,
+                    cursor,
                     textAlign: "center",
-                    minHeight: "44px",
+                    width: "100%",
+                    aspectRatio: "1 / 1",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    boxShadow,
                     position: "relative",
+                    overflow: isScheduled ? "hidden" : "visible",
                     userSelect: "none",
-                    WebkitUserSelect: "none"
+                    WebkitUserSelect: "none",
+                    transition: "all 0.15s ease",
+                    boxSizing: "border-box"
                   }}
-                  aria-label={`${dateStr}${isAssigned ? " - assigned" : ""}${isEffectiveCompleted ? " - completed" : ""}${isSelected ? " - selected" : ""}`}
+                  aria-label={`${dateStr}${isAssigned ? " - assigned" : ""}${isEffectiveCompleted ? " - completed" : ""}${isUpcoming ? " - upcoming" : ""}`}
                 >
+                  {/* Diagonal light-green corner accent for scheduled future dates */}
+                  {isScheduled && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "14px",
+                        height: "14px",
+                        background: "#86efac",
+                        clipPath: "polygon(0 0, 100% 0, 0 100%)",
+                        WebkitClipPath: "polygon(0 0, 100% 0, 0 100%)",
+                        pointerEvents: "none"
+                      }}
+                    />
+                  )}
+
+                  {/* Small red inverted triangle directly above today's cell */}
+                  {isToday && (
+                    <div
+                      style={{
+                        position: "absolute",
+                        top: "-6.5px",
+                        left: "50%",
+                        transform: "translateX(-50%)",
+                        width: 0,
+                        height: 0,
+                        borderLeft: "4.5px solid transparent",
+                        borderRight: "4.5px solid transparent",
+                        borderTop: "5.5px solid #dc2626",
+                        pointerEvents: "none",
+                        zIndex: 5
+                      }}
+                    />
+                  )}
+
                   {day}
                 </button>
               );
             })}
           </div>
 
-          {/* Legend */}
-          <div style={{ display: "flex", gap: "16px", marginTop: "18px", flexWrap: "wrap", alignItems: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.82rem", color: "#475569", fontWeight: 600 }}>
-              <div style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#ffffff", border: "1.5px solid #15803d" }} />
-              Assigned date
+          {/* Legend: Exactly 3 items in one single horizontal row */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "nowrap",
+              width: "100%",
+              marginTop: "14px",
+              paddingTop: "4px",
+              boxSizing: "border-box"
+            }}
+          >
+            {/* 1. Available to mark */}
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.76rem", color: "#334155", fontWeight: 600, whiteSpace: "nowrap" }}>
+              <div
+                style={{
+                  width: "15px",
+                  height: "15px",
+                  borderRadius: "50%",
+                  background: "#ffffff",
+                  border: "2px solid #16a34a",
+                  flexShrink: 0
+                }}
+              />
+              <span>Available to mark</span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.82rem", color: "#475569", fontWeight: 600 }}>
-              <div style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#dcfce7", border: "1.5px solid #16a34a" }} />
-              Completed
+
+            {/* 2. Completed */}
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.76rem", color: "#334155", fontWeight: 600, whiteSpace: "nowrap" }}>
+              <div
+                style={{
+                  width: "15px",
+                  height: "15px",
+                  borderRadius: "50%",
+                  background: "#0d7a3e",
+                  flexShrink: 0
+                }}
+              />
+              <span>Completed</span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.82rem", color: "#475569", fontWeight: 600 }}>
-              <div style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#143e23" }} />
-              Selected
+
+            {/* 3. Scheduled */}
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.76rem", color: "#334155", fontWeight: 600, whiteSpace: "nowrap" }}>
+              <div
+                style={{
+                  width: "15px",
+                  height: "15px",
+                  borderRadius: "3.5px",
+                  background: "#ecfdf5",
+                  border: "1px solid #86efac",
+                  position: "relative",
+                  overflow: "hidden",
+                  flexShrink: 0
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "7.5px",
+                    height: "7.5px",
+                    background: "#86efac",
+                    clipPath: "polygon(0 0, 100% 0, 0 100%)",
+                    WebkitClipPath: "polygon(0 0, 100% 0, 0 100%)"
+                  }}
+                />
+              </div>
+              <span>Scheduled</span>
             </div>
           </div>
         </div>
@@ -1915,7 +2453,6 @@ function CompletionTab({
             <h3 style={{ color: "#143e23", fontSize: "1.1rem", fontWeight: 800, margin: "0 0 4px 0", fontFamily: "'Outfit', 'Inter', system-ui, sans-serif" }}>
               Assigned Workout Schedule
             </h3>
-            {/* Instruction simplified per Requirement 2 */}
             <p style={{ color: "#64748b", fontSize: "0.84rem", margin: "0 0 14px 0", lineHeight: 1.4 }}>
               Tap pending dates to select. Press and hold completed dates to edit them.
             </p>
@@ -1971,40 +2508,50 @@ function CompletionTab({
                       {/* Actual Assigned Schedule Dates */}
                       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                         {scheduleDates.map(dateStr => {
+                          const isFuture = dateStr > todayStr;
                           const isOriginalCompleted = completedDates.has(dateStr);
                           const isUnchecked = uncheckDates.has(dateStr);
-                          // Exact same visual appearance and behaviour as ordinary pending date once unlocked
-                          const isEffectiveCompleted = isOriginalCompleted && !isUnchecked;
                           const isSel = selectedDates.has(dateStr);
+                          const isEffectiveCompleted = (isOriginalCompleted && !isUnchecked) || isSel;
 
-                          let rowBg = "#f8fafc";
-                          let rowBorder = "1px solid #e2e8f0";
+                          let rowBg = "#ffffff";
+                          let rowBorder = "1.5px solid #86efac";
                           let rowShadow = "none";
 
-                          if (isEffectiveCompleted) {
+                          if (isFuture) {
+                            rowBg = "#f8fafc";
+                            rowBorder = "1px dashed #cbd5e1";
+                          } else if (isEffectiveCompleted) {
                             rowBg = "#f0fdf4";
                             rowBorder = "1.5px solid #86efac";
-                          } else if (isSel) {
-                            rowBg = "#e2f1e7";
-                            rowBorder = "1.5px solid #15803d";
-                            rowShadow = "0 2px 6px rgba(20,62,35,0.15)";
+                            rowShadow = "0 1px 4px rgba(21,128,61,0.08)";
+                          } else {
+                            // Pending state: white background, light-green border
+                            rowBg = "#ffffff";
+                            rowBorder = "1.5px solid #86efac";
                           }
 
                           return (
                             <div
                               key={dateStr}
-                              onClick={() => handleDateClick(dateStr)}
+                              onClick={isFuture ? undefined : () => handleDateClick(dateStr)}
                               onPointerDown={(e) => {
-                                if (isEffectiveCompleted) {
-                                  handlePointerDownCompleted(dateStr, e);
+                                if (isOriginalCompleted && !isUnchecked && !isFuture) {
+                                  touchStartPosRef.current = { x: e.clientX, y: e.clientY };
+                                  startLongPress(dateStr);
                                 }
                               }}
-                              onPointerMove={handlePointerMoveCompleted}
-                              onPointerUp={handlePointerUpCompleted}
-                              onPointerLeave={handlePointerUpCompleted}
-                              onPointerCancel={handlePointerUpCompleted}
+                              onPointerMove={(e) => {
+                                if (longPressTimerRef.current) {
+                                  const dx = Math.abs(e.clientX - touchStartPosRef.current.x);
+                                  const dy = Math.abs(e.clientY - touchStartPosRef.current.y);
+                                  if (dx > 8 || dy > 8) cancelLongPress();
+                                }
+                              }}
+                              onPointerUp={cancelLongPress}
+                              onPointerCancel={cancelLongPress}
                               onContextMenu={(e) => {
-                                if (isEffectiveCompleted) e.preventDefault();
+                                if (isOriginalCompleted && !isUnchecked) e.preventDefault();
                               }}
                               style={{
                                 display: "flex",
@@ -2014,10 +2561,12 @@ function CompletionTab({
                                 border: rowBorder,
                                 borderRadius: "12px",
                                 padding: "10px 14px",
-                                cursor: "pointer",
+                                cursor: isFuture ? "not-allowed" : "pointer",
                                 boxShadow: rowShadow,
                                 userSelect: "none",
-                                WebkitUserSelect: "none"
+                                WebkitUserSelect: "none",
+                                transition: "all 0.15s ease",
+                                opacity: isFuture ? 0.65 : 1
                               }}
                             >
                               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -2026,8 +2575,8 @@ function CompletionTab({
                                     width: "22px",
                                     height: "22px",
                                     borderRadius: "6px",
-                                    border: isEffectiveCompleted ? "none" : isSel ? "2px solid #15803d" : "1.5px solid #cbd5e1",
-                                    background: isEffectiveCompleted ? "#16a34a" : isSel ? "#15803d" : "#ffffff",
+                                    border: isEffectiveCompleted ? "none" : "1.5px solid #94a3b8",
+                                    background: isEffectiveCompleted ? "#15803d" : "#ffffff",
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "center",
@@ -2035,47 +2584,45 @@ function CompletionTab({
                                   }}
                                 >
                                   {isEffectiveCompleted && <Check size={14} strokeWidth={3} />}
-                                  {isSel && <Check size={14} strokeWidth={3} />}
                                 </div>
-                                <span style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f172a" }}>
+                                <span style={{ fontSize: "0.92rem", fontWeight: 700, color: isFuture ? "#94a3b8" : "#0f172a" }}>
                                   {formatDisplayDate(dateStr)}
                                 </span>
                               </div>
 
                               <div>
-                                {isEffectiveCompleted ? (
+                                {isFuture ? (
                                   <span
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
                                       gap: "4px",
-                                      background: "#dcfce7",
-                                      color: "#166534",
+                                      background: "#f1f5f9",
+                                      color: "#94a3b8",
                                       fontSize: "0.78rem",
-                                      fontWeight: 800,
+                                      fontWeight: 700,
                                       padding: "4px 10px",
                                       borderRadius: "14px"
                                     }}
                                   >
-                                    <CheckCircle2 size={13} />
-                                    Completed
+                                    Upcoming
                                   </span>
-                                ) : isSel ? (
+                                ) : isEffectiveCompleted ? (
                                   <span
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
                                       gap: "4px",
-                                      background: "#143e23",
-                                      color: "#ffffff",
+                                      background: isSel ? "#143e23" : "#dcfce7",
+                                      color: isSel ? "#ffffff" : "#166534",
                                       fontSize: "0.78rem",
                                       fontWeight: 800,
                                       padding: "4px 10px",
                                       borderRadius: "14px"
                                     }}
                                   >
-                                    <Check size={13} />
-                                    Selected to Mark
+                                    {isSel ? <Check size={13} /> : <CheckCircle2 size={13} />}
+                                    {isSel ? "Selected to Mark" : "Completed"}
                                   </span>
                                 ) : (
                                   <span
@@ -2115,7 +2662,7 @@ function CompletionTab({
           onClick={handleSubmitCompletions}
           disabled={submitting || totalChanges === 0}
         >
-          {submitting ? "Saving..." : "Submit Completion"}
+          {submitting ? "Saving..." : "Submit completion"}
         </button>
 
         {/* Bottom Note */}
@@ -2254,18 +2801,34 @@ export const AssignWorkout = ({ initialStudentId = null }) => {
       studentId: plan.studentId,
       startDate: plan.startDate,
       endDate: plan.endDate,
-      exercises: (plan.exercises || []).map(e => ({
-        id: e.exerciseId || e.id || genId(),
-        exerciseId: e.exerciseId,
-        name: e.name || "",
-        targetType: resolveTargetType(e),
-        targetValue: resolveTargetValue(e),
-        repetitions: e.repetitions || "",
-        duration: e.duration || "",
-        sets: e.sets || "",
-        notes: e.notes || ""
-      })),
-      overallNotes: plan.overallNotes || ""
+      exercises: (plan.exercises || []).map(e => {
+        const hasCustom = e.useCustomSchedule !== undefined
+          ? Boolean(e.useCustomSchedule)
+          : Boolean(e.effectiveStartDate && e.effectiveEndDate && (e.effectiveStartDate !== plan.startDate || e.effectiveEndDate !== plan.endDate));
+        let effStart = e.effectiveStartDate || plan.startDate;
+        let effEnd = (e.effectiveEndDate && (e.effectiveEndDate > plan.startDate || e.isNew || hasCustom)) ? e.effectiveEndDate : plan.endDate;
+        if (!hasCustom) {
+          effStart = plan.startDate;
+          effEnd = plan.endDate;
+        }
+        return {
+          id: e.exerciseId || e.id || genId(),
+          exerciseId: e.exerciseId || e.id,
+          name: e.name || "",
+          targetType: resolveTargetType(e),
+          targetValue: resolveTargetValue(e),
+          repetitions: e.repetitions || "",
+          duration: e.duration || "",
+          sets: e.sets || "",
+          notes: e.notes || "",
+          useCustomSchedule: hasCustom,
+          effectiveStartDate: effStart,
+          effectiveEndDate: effEnd,
+          isNew: false
+        };
+      }),
+      diet: plan.diet || plan.overallNotes || "",
+      overallNotes: plan.diet || plan.overallNotes || ""
     });
     setPrefill(null);
     switchTab("assign");
@@ -2284,9 +2847,12 @@ export const AssignWorkout = ({ initialStudentId = null }) => {
         repetitions: e.repetitions || "",
         duration: e.duration || "",
         sets: e.sets || "",
-        notes: e.notes || ""
+        notes: e.notes || "",
+        effectiveStartDate: plan.startDate,
+        effectiveEndDate: plan.endDate
       })),
-      overallNotes: plan.overallNotes || ""
+      diet: plan.diet || plan.overallNotes || "",
+      overallNotes: plan.diet || plan.overallNotes || ""
     });
     setEditingPlan(null);
     switchTab("assign");

@@ -143,7 +143,7 @@ export const authService = {
 
   // Authoritative role resolution from Firestore records
   async resolveUserRole(uid) {
-    if (!uid || !isFirebaseConfigured || !db) return { role: "student", isTrainer: false };
+    if (!uid || !isFirebaseConfigured || !db) return { role: "student", isTrainer: false, userData: null };
     try {
       const [trainerSnap, studentSnap, userSnap] = await Promise.all([
         getDoc(doc(db, "trainers", uid)).catch(() => null),
@@ -151,15 +151,44 @@ export const authService = {
         getDoc(doc(db, "users", uid)).catch(() => null)
       ]);
 
-      if (trainerSnap && trainerSnap.exists()) {
-        return { role: "trainer", isTrainer: true, userData: userSnap?.exists() ? userSnap.data() : trainerSnap.data() };
+      const trainerData = trainerSnap && trainerSnap.exists() ? trainerSnap.data() : null;
+      const studentData = studentSnap && studentSnap.exists() ? studentSnap.data() : null;
+      const userData = userSnap && userSnap.exists() ? userSnap.data() : null;
+
+      // 1. Trainer check (verified trainer document or user role == 'trainer')
+      if (trainerData || userData?.role === "trainer") {
+        const mergedTrainer = {
+          ...(userData || {}),
+          ...(trainerData || {}),
+          role: "trainer",
+          isTrainer: true,
+          registrationCompleted: true
+        };
+        return { role: "trainer", isTrainer: true, userData: mergedTrainer };
       }
-      if (studentSnap && studentSnap.exists()) {
-        return { role: "student", isTrainer: false, userData: userSnap?.exists() ? userSnap.data() : studentSnap.data() };
-      }
-      if (userSnap && userSnap.exists()) {
-        const uRole = userSnap.data()?.role === "trainer" ? "trainer" : "student";
-        return { role: uRole, isTrainer: uRole === "trainer", userData: userSnap.data() };
+
+      // 2. Student check
+      if (studentData || userData) {
+        const mergedStudent = {
+          ...(userData || {}),
+          ...(studentData || {}),
+          role: "student",
+          isTrainer: false
+        };
+        // Genuine profile completion check: registrationCompleted flag OR profile/chapter data exists
+        const isComplete = Boolean(
+          mergedStudent.registrationCompleted ||
+          studentData?.registrationCompleted ||
+          userData?.registrationCompleted ||
+          mergedStudent.profile?.chapter ||
+          mergedStudent.chapter ||
+          studentData?.profile?.chapter ||
+          studentData?.chapter ||
+          mergedStudent.assessment ||
+          studentData?.assessment
+        );
+        mergedStudent.registrationCompleted = isComplete;
+        return { role: "student", isTrainer: false, userData: mergedStudent };
       }
     } catch (e) {
       console.warn("Role resolution warning:", e);
@@ -185,7 +214,7 @@ export const authService = {
           const finalUser = {
             ...userData,
             role,
-            registrationCompleted: isTrainer ? true : (userData.registrationCompleted || false)
+            registrationCompleted: isTrainer ? true : Boolean(userData.registrationCompleted)
           };
           if (userData.role !== role) {
             await setDoc(userDocRef, { role, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
@@ -268,15 +297,20 @@ export const authService = {
             }
           } catch (e) {
             console.warn("Auth listener role check error:", e);
-            onChange({
-              uid: firebaseUser.uid,
-              email: firebaseUser.email || "",
-              fullName: firebaseUser.displayName || "User",
-              phone: "",
-              role: "student",
-              registrationCompleted: false,
-              createdAt: new Date().toISOString()
-            });
+            const cached = JSON.parse(localStorage.getItem("mg_session") || "null");
+            if (cached && cached.uid === firebaseUser.uid) {
+              onChange(cached);
+            } else {
+              onChange({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email || "",
+                fullName: firebaseUser.displayName || "User",
+                phone: "",
+                role: "student",
+                registrationCompleted: true,
+                createdAt: new Date().toISOString()
+              });
+            }
           }
         } else {
           onChange(null);
