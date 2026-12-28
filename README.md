@@ -35,13 +35,22 @@ Built as a React-based application and integrated with Capacitor for Android dep
 
 To replace manual management processes with a simple, centralized digital platform, improving operational efficiency and the overall experience for both trainers and students.
 
----<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-49-51-54_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/3f38b8ba-a4fb-4661-a4f6-6df60931dc5b" />
-<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-50-06-08_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/72e1798b-358b-4ffe-97d8-0d41ef8dd315" />
-<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-50-17-85_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/c91a3eec-8bd0-45f8-b601-88bd01e1ab86" />
-<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-50-27-66_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/173ee524-2cb2-4e9e-8ffc-513241a5a466" />
-<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-51-21-47_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/30d3928d-84a7-4bb5-90c7-d77bbb896802" />
-<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-51-59-03_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/e2fa3999-f085-481f-a160-3a4cecf20c95" />
-<img width="1080" height="2400" alt="Screenshot_2026-12-28-19-51-42-67_2036d1fdddc3874df04e20e0ecd54397" src="https://github.com/user-attachments/assets/652033b0-c950-4073-a645-5172e9a9d596" />
+
+## 📸 Application Screenshots
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/3f38b8ba-a4fb-4661-a4f6-6df60931dc5b" width="180" />
+  <img src="https://github.com/user-attachments/assets/72e1798b-358b-4ffe-97d8-0d41ef8dd315" width="180" />
+  <img src="https://github.com/user-attachments/assets/c91a3eec-8bd0-45f8-b601-88bd01e1ab86" width="180" />
+</p>
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/173ee524-2cb2-4e9e-8ffc-513241a5a466" width="180" />
+  <img src="https://github.com/user-attachments/assets/30d3928d-84a7-4bb5-90c7-d77bbb896802" width="180" />
+  <img src="https://github.com/user-attachments/assets/e2fa3999-f085-481f-a160-3a4cecf20c95" width="180" />
+  <img src="https://github.com/user-attachments/assets/652033b0-c950-4073-a645-5172e9a9d596" width="180" />
+</p>
+
 
 
 **Developed for Meditation Grove Yoga Centre.** 🌱
